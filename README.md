@@ -72,6 +72,9 @@ mkdir -p static && cp ../../widget/src/changecubed-widget.js static/
 cd ../dashboard && npm ci && npm run dev        # http://localhost:3040
 ```
 
+The dashboard reaches the API at `API_URL` (default `http://127.0.0.1:8040`). It is read when the dashboard is
+**built**, so to use other ports set `API_URL` before `npm run build` (and `FRONTEND_ORIGIN` in `hub/api/.env`).
+
 Without `SMTP_HOST`, emails are written to `hub/api/outbox/` as `.eml` files. Without `ASSISTANT_API_KEY`, every Ask
 question is logged for the team instead of answered.
 

@@ -14,7 +14,8 @@ describe("token signers", () => {
   });
 
   it("python and node signers agree", () => {
-    const py = execFileSync("python3", ["-I", "-c",
+    const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+    const py = execFileSync(python, ["-I", "-c",
       "import sys; sys.path.insert(0, 'server/python'); from feedback_token import sign_feedback_token as s;" +
       "print(s('test-secret-0123456789','demo','a@b.co','A',lifetime=0,now=4102444800))"]).toString().trim();
     const node = signFeedbackToken("test-secret-0123456789", "demo", "a@b.co", "A", 0, 4102444800 * 1000);
