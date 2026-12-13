@@ -19,6 +19,7 @@ The **How it works** screen shows this as a clickable map. Click a step to see m
 - **Apps**: the app registry. Admins add apps, edit each app's help guide and suggested questions, mark apps as **In production**, and make new secrets.
 - **Checklist**: every app in production against every deployment guideline, with who checked it, when, and a note.
 - **Users**: admins add the people who work on the dashboard.
+- **Server** (admins only): the server's CPU, memory, disk and network now and over the last hour, day or week, its disks and its busiest processes. Warning and critical levels are set in **Settings**.
 - **Settings**: token markup and Ask limits.
 - **Help**: this page.
 

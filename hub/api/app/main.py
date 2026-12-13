@@ -9,7 +9,8 @@ from sqlalchemy import select
 from .config import get_settings
 from .db import SessionLocal
 from .models import App
-from .routers import admin, auth, checklist, public
+from . import monitor
+from .routers import admin, auth, checklist, public, server
 from .security import origin_allowed
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -62,6 +63,17 @@ app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(admin.router)
 app.include_router(checklist.router)
+app.include_router(server.router)
+
+
+@app.on_event("startup")
+def _start_monitor():
+    monitor.start()
+
+
+@app.on_event("shutdown")
+def _stop_monitor():
+    monitor.stop()
 
 
 @app.get("/health")

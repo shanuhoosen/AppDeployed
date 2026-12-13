@@ -40,6 +40,22 @@ CREATE TABLE checklist_items (
 );
 GO
 
+CREATE TABLE server_samples (
+	id INTEGER NOT NULL IDENTITY, 
+	taken_at DATETIME NOT NULL, 
+	cpu_percent FLOAT NOT NULL, 
+	memory_percent FLOAT NOT NULL, 
+	disk_percent FLOAT NOT NULL, 
+	net_in_bps FLOAT NOT NULL, 
+	net_out_bps FLOAT NOT NULL, 
+	load_1m FLOAT NULL, 
+	PRIMARY KEY (id)
+);
+GO
+
+CREATE INDEX ix_server_samples_taken_at ON server_samples (taken_at);
+GO
+
 CREATE TABLE settings (
 	[key] VARCHAR(60) NOT NULL, 
 	value NVARCHAR(max) NOT NULL, 

@@ -6,7 +6,7 @@ os.environ.update({
     "DATABASE_URL": "sqlite://", "APP_ENV": "test", "COOKIE_SECURE": "false",
     "FRONTEND_ORIGIN": "http://dash.test", "OUTBOX_DIR": os.path.join(_tmp, "outbox"),
     "ADMIN_EMAIL": "shanu@changecubed", "ADMIN_PASSWORD_FILE": os.path.join(_tmp, "admin_password"),
-    "ASSISTANT_API_KEY": "", "SMTP_HOST": "",
+    "ASSISTANT_API_KEY": "", "SMTP_HOST": "", "MONITOR_INTERVAL_SECONDS": "0",
 })
 
 import pytest  # noqa: E402

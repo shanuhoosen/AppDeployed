@@ -62,3 +62,14 @@ pre.code { background: #0b0f18; border: 1px solid var(--line); border-radius: 8p
 .checklist .pass .sym { color: var(--good); } .checklist .fail .sym { color: var(--bad); } .checklist .na .sym { color: var(--muted); } .checklist .pending .sym { color: var(--warn); }
 .progress { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: #273043; font-size: 12px; }
 .progress.done { background: #14532d; } .progress.bad { background: #7f1d1d; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
+.chart { margin: 0; } .chart svg { width: 100%; height: auto; display: block; }
+.chart figcaption { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.chart .axis { fill: var(--muted); font-size: 11px; }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--text); }
+.legend i, .tip i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: absolute; top: 8px; transform: translateX(-50%); background: #0b0f18; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; pointer-events: none; white-space: nowrap; }
+.status { margin-top: 4px; font-size: 12px; font-weight: 600; }
+.status.good { color: #53c556; } .status.warning { color: #fbb315; } .status.critical { color: #eb6263; }
+.meter { display: inline-block; width: 90px; height: 8px; background: #273043; border-radius: 4px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+.meter span { display: block; height: 100%; background: #338ced; border-radius: 4px; }

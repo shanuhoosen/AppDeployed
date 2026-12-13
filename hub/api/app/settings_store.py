@@ -10,6 +10,9 @@ DEFAULTS: dict[str, tuple[str, type, str]] = {
     "assistant_daily_limit": ("300", int, "Ask answers per app per day"),
     "assistant_user_hourly_limit": ("40", int, "Ask questions per person per hour"),
     "feedback_user_hourly_limit": ("20", int, "Feedback items per person per hour"),
+    "monitor_warn_percent": ("80", float, "Server monitor: warning above this % (CPU, memory, disk)"),
+    "monitor_critical_percent": ("90", float, "Server monitor: critical above this %"),
+    "monitor_keep_days": ("7", int, "Server monitor: days of history to keep"),
     "close_email_subject": ("Update on your feedback for {app}", str, "Subject of the email sent when an item is closed"),
 }
 

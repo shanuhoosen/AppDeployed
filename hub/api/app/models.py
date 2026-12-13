@@ -1,7 +1,7 @@
 """Tables. One database holds every app's feedback; each row names its app and the person who raised it."""
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Unicode, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Unicode, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -136,3 +136,16 @@ class AppCheck(Base):
     checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     __table_args__ = (UniqueConstraint("app_id", "item_id", name="uq_app_checks_app_item"),)
+
+
+class ServerSample(Base):
+    """One reading of the server's hardware, taken every minute and kept for a week."""
+    __tablename__ = "server_samples"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    taken_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    cpu_percent: Mapped[float] = mapped_column(Float)
+    memory_percent: Mapped[float] = mapped_column(Float)
+    disk_percent: Mapped[float] = mapped_column(Float)
+    net_in_bps: Mapped[float] = mapped_column(Float)
+    net_out_bps: Mapped[float] = mapped_column(Float)
+    load_1m: Mapped[float | None] = mapped_column(Float, nullable=True)

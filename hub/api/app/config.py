@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     # Ask assistant: off until it has its own key (deliberately not ANTHROPIC_API_KEY).
     assistant_api_key: str = ""
 
+    # Server monitor: seconds between hardware readings (0 switches the background sampler off, as in tests)
+    monitor_interval_seconds: int = 60
+
     # The shared widget, served at /widget.js (install.sh copies it from widget/src on deploy).
     widget_file: str = str(API_DIR / "static" / "changecubed-widget.js")
 

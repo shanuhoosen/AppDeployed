@@ -15,6 +15,7 @@ const NAV = [
   { href: "/apps", label: "Apps" },
   { href: "/checklist", label: "Checklist" },
   { href: "/users", label: "Users", admin: true },
+  { href: "/server", label: "Server", admin: true },
   { href: "/settings", label: "Settings" },
   { href: "/map", label: "How it works" },
   { href: "/help", label: "Help" },
