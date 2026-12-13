@@ -90,6 +90,7 @@ export default function ServerPage() {
       </table>
 
       <h2>Busiest processes</h2>
+      <p className="muted">CPU is a share of one core, so a busy program can pass 100%. Processes the hub isn&apos;t allowed to read, such as protected system services, aren&apos;t listed.</p>
       <table>
         <thead><tr><th>Process</th><th>User</th><th>CPU</th><th>Memory</th><th>PID</th></tr></thead>
         <tbody>{snap.processes.map((p) => (
