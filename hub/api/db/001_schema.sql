@@ -18,6 +18,7 @@ CREATE TABLE apps (
 	help_guide NVARCHAR(max) NOT NULL, 
 	suggested_questions NVARCHAR(max) NOT NULL, 
 	map_url VARCHAR(300) NULL, 
+	install_dir VARCHAR(120) NULL, 
 	ask_enabled BIT NOT NULL, 
 	active BIT NOT NULL, 
 	in_production BIT NOT NULL, 
@@ -92,6 +93,21 @@ CREATE TABLE app_checks (
 	FOREIGN KEY(item_id) REFERENCES checklist_items (id), 
 	FOREIGN KEY(checked_by) REFERENCES users (id)
 );
+GO
+
+CREATE TABLE app_usage_samples (
+	id INTEGER NOT NULL IDENTITY, 
+	app_id INTEGER NOT NULL, 
+	taken_at DATETIME NOT NULL, 
+	cpu_percent FLOAT NOT NULL, 
+	memory_bytes FLOAT NOT NULL, 
+	processes INTEGER NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(app_id) REFERENCES apps (id)
+);
+GO
+
+CREATE INDEX ix_app_usage_app_time ON app_usage_samples (app_id, taken_at);
 GO
 
 CREATE TABLE items (

@@ -27,7 +27,7 @@ def new_secret() -> str:
 def app_out(a: App, secret: bool = False) -> dict:
     out = {"id": a.id, "slug": a.slug, "name": a.name, "url": a.url, "repo": a.repo, "owner": a.owner,
            "version": a.version, "allowed_origins": a.allowed_origins, "help_guide": a.help_guide,
-           "suggested_questions": a.suggested_questions, "map_url": a.map_url, "ask_enabled": a.ask_enabled,
+           "suggested_questions": a.suggested_questions, "map_url": a.map_url, "install_dir": a.install_dir, "ask_enabled": a.ask_enabled,
            "active": a.active, "in_production": a.in_production,
            "production_at": a.production_at, "last_seen_at": a.last_seen_at, "created_at": a.created_at}
     if secret:

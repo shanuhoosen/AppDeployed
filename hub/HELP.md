@@ -19,7 +19,7 @@ The **How it works** screen shows this as a clickable map. Click a step to see m
 - **Apps**: the app registry. Admins add apps, edit each app's help guide and suggested questions, mark apps as **In production**, and make new secrets.
 - **Checklist**: pick an app from the dropdown to see it against every deployment guideline, or see all apps side by side, with who checked each one, when, and a note.
 - **Users**: admins add the people who work on the dashboard.
-- **Server** (admins only): the server's CPU, memory, disk and network live (updated every 2 seconds) and over the last hour, day or week, its disks and its busiest processes. Warning and critical levels are set in **Settings**.
+- **Server** (admins only): the server's CPU, memory, disk and network live (updated every 2 seconds) and over the last hour, day or week, its disks, its busiest processes and **Apps on this server**: what each app uses (CPU, memory, processes, folder size). Click an app for its own screen: its processes with listening ports and start times, how long it has been up, and its CPU and memory over the last hour, day or week. Warning and critical levels are set in **Settings**.
 - **Settings**: token markup and Ask limits.
 - **Help**: this page.
 
@@ -68,3 +68,7 @@ The Ask bot's AI use is counted in **tokens**, per app and per person, never in 
 ## Who to contact
 
 Email info@changecubed.co.za.
+
+## How is each app's use on the Server screen worked out?
+
+Every app lives in its own folder under the apps folder on the server (`~/apps/<app>` on the VM) and its services run from there. A process counts towards an app when it runs from that app's folder, so workers and child processes count too. The folder is the app's short name unless you set **Folder on the server** on the Apps screen. Processes running from a folder that no app is registered for are listed under the table so nothing is missed. A reading for each app is kept every minute for the history charts. A restart shows on the app's screen as a later start time and a short uptime.

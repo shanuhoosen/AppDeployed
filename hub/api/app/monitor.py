@@ -11,12 +11,12 @@ from collections import deque
 from datetime import datetime, timedelta, timezone
 
 import psutil
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from . import settings_store
 from .config import get_settings
 from .db import SessionLocal
-from .models import ServerSample, utcnow
+from .models import App, AppUsageSample, ServerSample, utcnow
 
 log = logging.getLogger("feedbackhub.monitor")
 SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "iso9660"}
@@ -199,6 +199,184 @@ def _live_loop(stop: threading.Event) -> None:
             log.warning("Live reading failed: %s", type(e).__name__)
 
 
+# Use per app. Every app lives in its own folder under APPS_DIR (~/apps/<app> on the VM) and its services run from
+# there, so a process belongs to an app when its working directory or program path is inside that folder (child
+# processes inherit the working directory, so workers count too). A thread measures this every APP_SECONDS; the
+# Server screen reads the result, and a reading per app is stored every minute for the history charts.
+APP_SECONDS = 10
+APP_BUDGET_SECONDS = 3.0
+DIR_SIZE_SECONDS = 1800      # folder sizes are walked every half hour
+_app_procs: dict[int, psutil.Process] = {}
+_app_dir_of: dict[int, str | None] = {}
+_app_usage: dict[str, dict] = {}
+_app_usage_at: datetime | None = None
+_dir_sizes: dict[str, int] = {}
+_dir_sizes_at: float | None = None
+_app_lock = threading.Lock()
+
+
+def apps_root() -> str:
+    return os.path.normcase(os.path.abspath(os.path.expanduser(get_settings().apps_dir)))
+
+
+def _folder_of(paths: list[str], root: str) -> str | None:
+    for raw in paths:
+        if not raw or not os.path.isabs(raw):
+            continue
+        p = os.path.normcase(os.path.abspath(raw))
+        if p.startswith(root + os.sep):
+            return p[len(root) + 1:].split(os.sep)[0] or None
+    return None
+
+
+def _proc_folder(proc: psutil.Process, root: str) -> str | None:
+    paths: list[str] = []
+    for get in (proc.cwd, proc.exe):
+        try:
+            paths.append(get())
+        except (psutil.AccessDenied, psutil.ZombieProcess, OSError):
+            pass
+    try:
+        paths.extend(proc.cmdline()[:4])
+    except (psutil.AccessDenied, psutil.ZombieProcess, OSError):
+        pass
+    return _folder_of(paths, root)
+
+
+def scan_app_usage(budget: float = APP_BUDGET_SECONDS) -> dict[str, dict]:
+    """CPU (share of one core), memory and process ids per app folder. Each process's folder is looked up once."""
+    global _app_usage, _app_usage_at
+    root = apps_root()
+    start = time.monotonic()
+    pids = psutil.pids()
+    alive = set(pids)
+    totals: dict[str, dict] = {}
+    for pid in pids:
+        if time.monotonic() - start > budget:
+            break
+        if pid in _denied or _app_dir_of.get(pid, "") is None:
+            continue
+        try:
+            proc = _app_procs.get(pid) or _app_procs.setdefault(pid, psutil.Process(pid))
+            if pid not in _app_dir_of:
+                proc.username()                     # fails fast for protected Windows processes
+                _app_dir_of[pid] = _proc_folder(proc, root)
+            folder = _app_dir_of[pid]
+            if folder is None:
+                continue
+            with proc.oneshot():
+                cpu = proc.cpu_percent(None)
+                mem = proc.memory_info().rss
+        except (psutil.AccessDenied, KeyError):
+            _denied.add(pid)
+            continue
+        except (psutil.NoSuchProcess, psutil.ZombieProcess, OSError):
+            continue
+        t = totals.setdefault(folder, {"cpu_percent": 0.0, "memory": 0, "pids": []})
+        t["cpu_percent"] += cpu
+        t["memory"] += mem
+        t["pids"].append(pid)
+    for gone in [p for p in _app_procs if p not in alive]:
+        _app_procs.pop(gone, None)
+    for gone in [p for p in _app_dir_of if p not in alive]:
+        _app_dir_of.pop(gone, None)
+    for t in totals.values():
+        t["cpu_percent"] = round(t["cpu_percent"], 1)
+    with _app_lock:
+        _app_usage, _app_usage_at = totals, utcnow()
+    return totals
+
+
+def folder_size(path: str, budget: float = 20.0) -> int:
+    total, start = 0, time.monotonic()
+    for dirpath, dirnames, filenames in os.walk(path, onerror=lambda e: None):
+        if time.monotonic() - start > budget:
+            break
+        dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
+        for f in filenames:
+            try:
+                total += os.lstat(os.path.join(dirpath, f)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def refresh_dir_sizes() -> None:
+    global _dir_sizes, _dir_sizes_at
+    root = apps_root()
+    sizes = {}
+    try:
+        entries = [e for e in os.scandir(root) if e.is_dir(follow_symlinks=False)]
+    except OSError:
+        entries = []
+    for e in entries:
+        sizes[os.path.normcase(e.name)] = folder_size(e.path)
+    with _app_lock:
+        _dir_sizes, _dir_sizes_at = sizes, time.monotonic()
+
+
+def app_usage() -> tuple[dict[str, dict], dict[str, int], datetime | None]:
+    with _app_lock:
+        return dict(_app_usage), dict(_dir_sizes), _app_usage_at
+
+
+def sizes_ready() -> bool:
+    return _dir_sizes_at is not None
+
+
+def folder_for(app: App) -> str:
+    return os.path.normcase(app.install_dir or app.slug)
+
+
+def store_app_samples() -> None:
+    usage, _, _ = app_usage()
+    with SessionLocal() as db:
+        for a in db.scalars(select(App).where(App.active.is_(True))).all():
+            u = usage.get(folder_for(a))
+            db.add(AppUsageSample(app_id=a.id, cpu_percent=u["cpu_percent"] if u else 0.0,
+                                  memory_bytes=float(u["memory"]) if u else 0.0, processes=len(u["pids"]) if u else 0))
+        keep = settings_store.get(db, "monitor_keep_days")
+        db.execute(delete(AppUsageSample).where(AppUsageSample.taken_at < utcnow() - timedelta(days=keep)))
+        db.commit()
+
+
+def app_processes(pids: list[int]) -> list[dict]:
+    """Details of one app's processes for its detail screen: a handful of processes the hub's own user runs."""
+    out = []
+    for pid in pids[:60]:
+        try:
+            p = _app_procs.get(pid) or psutil.Process(pid)
+            with p.oneshot():
+                row = {"pid": pid, "name": p.name()[:60], "cmd": " ".join(p.cmdline())[:300],
+                       "cpu_percent": round(p.cpu_percent(None), 1), "memory": p.memory_info().rss,
+                       "threads": p.num_threads(), "started_at": datetime.fromtimestamp(p.create_time(), tz=timezone.utc).replace(tzinfo=None),
+                       "ports": []}
+            try:
+                conns = p.net_connections(kind="inet")
+            except (psutil.AccessDenied, OSError, AttributeError):
+                conns = []
+            row["ports"] = sorted({f"{c.laddr.ip}:{c.laddr.port}" for c in conns if c.status == psutil.CONN_LISTEN and c.laddr})
+            out.append(row)
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess, OSError):
+            continue
+    out.sort(key=lambda r: r["started_at"])
+    return out
+
+
+def _apps_loop(stop: threading.Event) -> None:
+    last_store = time.monotonic()
+    while not stop.wait(APP_SECONDS):
+        try:
+            scan_app_usage()
+            if _dir_sizes_at is None or time.monotonic() - _dir_sizes_at > DIR_SIZE_SECONDS:
+                refresh_dir_sizes()
+            if time.monotonic() - last_store >= 60:
+                store_app_samples()
+                last_store = time.monotonic()
+        except Exception as e:  # noqa: BLE001  (a failed reading must never stop the API)
+            log.warning("Per-app reading failed: %s", type(e).__name__)
+
+
 def load_1m() -> float | None:
     try:
         return round(os.getloadavg()[0], 2)
@@ -256,6 +434,7 @@ def start() -> None:
         threading.Thread(target=_loop, args=(interval, _stop), name="server-monitor", daemon=True).start()
         threading.Thread(target=_proc_loop, args=(_stop,), name="process-scan", daemon=True).start()
         threading.Thread(target=_live_loop, args=(_stop,), name="server-live", daemon=True).start()
+        threading.Thread(target=_apps_loop, args=(_stop,), name="app-usage", daemon=True).start()
 
 
 def stop() -> None:

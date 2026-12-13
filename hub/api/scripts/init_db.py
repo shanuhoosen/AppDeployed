@@ -9,7 +9,7 @@ import secrets
 import sys
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select, text
 
 from app.config import get_settings
 from app.db import Base, SessionLocal, engine
@@ -21,9 +21,27 @@ from scripts.guidelines import GUIDELINES
 HUB_GUIDE = (Path(__file__).resolve().parent.parent.parent / "HELP.md")
 
 
+def add_missing_columns() -> list[str]:
+    """Add nullable columns that newer versions added to existing tables (create_all only makes missing tables)."""
+    added = []
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have and col.nullable:
+                    conn.execute(text(f"ALTER TABLE {table.name} ADD {col.name} {col.type.compile(dialect=engine.dialect)}"))
+                    added.append(f"{table.name}.{col.name}")
+    return added
+
+
 def main() -> int:
     s = get_settings()
     Base.metadata.create_all(engine)
+    for c in add_missing_columns():
+        print(f"Added column {c}.")
     with SessionLocal() as db:
         hub = db.scalar(select(App).where(App.slug == HUB_APP_SLUG))
         guide = HUB_GUIDE.read_text(encoding="utf-8") if HUB_GUIDE.is_file() else ""

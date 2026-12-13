@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import LineChart from "@/components/LineChart";
 import { bytes, duration, rate } from "@/lib/units";
@@ -14,6 +15,10 @@ type Snap = {
   disks: Disk[]; network: { in_bps: number; out_bps: number }; processes: Proc[];
   levels: Record<"cpu" | "memory" | "disk", "good" | "warning" | "critical">; thresholds: { warning: number; critical: number };
 };
+type AppUse = { app_id: number; slug: string; name: string; folder: string; in_production: boolean; running: boolean;
+  cpu_percent: number; memory: number; memory_percent: number; processes: number; disk: number | null; disk_state: "ok" | "missing" | "pending" };
+type Apps = { apps_dir: string; interval_seconds: number; apps: AppUse[];
+  unregistered: { folder: string; cpu_percent: number; memory: number; processes: number; disk: number | null }[] };
 type Sample = { t: string; cpu: number; memory: number; disk: number; net_in: number; net_out: number };
 
 // Validated pairs: #338ced/#e76624 on the dark surface, #257de0/#f47230 on the light one (set per theme in globals.css)
@@ -40,7 +45,14 @@ export default function ServerPage() {
   const [live, setLive] = useState<Sample[]>([]);
   const [liveLevels, setLiveLevels] = useState<Snap["levels"] | null>(null);
   const [err, setErr] = useState("");
+  const [apps, setApps] = useState<Apps | null>(null);
 
+  useEffect(() => {
+    const load = () => api<Apps>("/api/server/apps").then(setApps).catch(() => undefined);
+    load();
+    const t = setInterval(load, 10000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => {
     const load = () => api<Snap>("/api/server").then((s) => { setSnap(s); setErr(""); }).catch((e) => setErr(e.message));
     load();
@@ -103,6 +115,29 @@ export default function ServerPage() {
         <LineChart title="Network" rows={rows} format={rate} longTime={long} seconds={secs}
           series={[{ key: "net_in", label: "In", color: BLUE }, { key: "net_out", label: "Out", color: ORANGE }]} />
       </div>
+
+      <h2>Apps on this server</h2>
+      <p className="muted">What each app uses right now, counted from the processes running in its folder under <code>{apps?.apps_dir || "~/apps"}</code>. Updates every 10 seconds. Click an app for its details.</p>
+      <table>
+        <thead><tr><th>App</th><th>Status</th><th>CPU</th><th>Memory</th><th>Processes</th><th>Folder size</th></tr></thead>
+        <tbody>
+          {apps?.apps.map((a) => (
+            <tr key={a.app_id} className="clickable" onClick={() => { window.location.href = `/server/apps/${a.app_id}`; }}>
+              <td><Link href={`/server/apps/${a.app_id}`}>{a.name}</Link><div className="small muted">{a.folder}</div></td>
+              <td>{a.running ? <span className="status good">● Running</span> : <span className="status muted">○ Not running</span>}</td>
+              <td>{a.cpu_percent}%</td>
+              <td>{bytes(a.memory)}<div className="small muted">{a.memory_percent}% of memory</div></td>
+              <td>{a.processes}</td>
+              <td>{a.disk_state === "ok" && a.disk !== null ? bytes(a.disk) : <span className="muted">{a.disk_state === "missing" ? "folder not found" : "…"}</span>}</td>
+            </tr>
+          ))}
+          {apps && !apps.apps.length && <tr><td colSpan={6} className="muted">No apps registered yet.</td></tr>}
+          {!apps && <tr><td colSpan={6} className="muted">Loading…</td></tr>}
+        </tbody>
+      </table>
+      {!!apps?.unregistered.length && (
+        <p className="small muted">Also running from folders no app is registered for: {apps.unregistered.map((u) => `${u.folder} (${u.cpu_percent}% CPU, ${bytes(u.memory)})`).join(", ")}. Register the app, or set its folder on the Apps screen.</p>
+      )}
 
       <h2>Disks</h2>
       <table>

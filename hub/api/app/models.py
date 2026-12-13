@@ -62,6 +62,7 @@ class App(Base):
     help_guide: Mapped[str] = mapped_column(Unicode(), default="")         # what the Ask bot answers from
     suggested_questions: Mapped[str] = mapped_column(Unicode(), default="")  # one per line
     map_url: Mapped[str | None] = mapped_column(String(300), nullable=True)  # the app's "How it works (map)" page
+    install_dir: Mapped[str | None] = mapped_column(String(120), nullable=True)  # its folder under APPS_DIR; slug if empty
     ask_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     in_production: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -149,3 +150,15 @@ class ServerSample(Base):
     net_in_bps: Mapped[float] = mapped_column(Float)
     net_out_bps: Mapped[float] = mapped_column(Float)
     load_1m: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class AppUsageSample(Base):
+    """One app's share of the server, taken every minute and kept as long as the server readings."""
+    __tablename__ = "app_usage_samples"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    app_id: Mapped[int] = mapped_column(ForeignKey("apps.id"))
+    taken_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    cpu_percent: Mapped[float] = mapped_column(Float)
+    memory_bytes: Mapped[float] = mapped_column(Float)
+    processes: Mapped[int] = mapped_column(Integer)
+    __table_args__ = (Index("ix_app_usage_app_time", "app_id", "taken_at"),)

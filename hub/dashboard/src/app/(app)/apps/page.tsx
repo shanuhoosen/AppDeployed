@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, AppRow, Me, when } from "@/lib/api";
 
 const EMPTY = { slug: "", name: "", url: "", repo: "", owner: "", allowed_origins: "", help_guide: "",
-  suggested_questions: "", map_url: "", ask_enabled: true };
+  suggested_questions: "", map_url: "", install_dir: "", ask_enabled: true };
 type Form = typeof EMPTY & { active?: boolean; in_production?: boolean };
 
 function snippet(slug: string) {
@@ -30,12 +30,12 @@ export default function AppsPage() {
     setEditing(a.id);
     setForm({ slug: a.slug, name: a.name, url: a.url || "", repo: a.repo || "", owner: a.owner || "",
       allowed_origins: a.allowed_origins, help_guide: a.help_guide, suggested_questions: a.suggested_questions,
-      map_url: a.map_url || "", ask_enabled: a.ask_enabled, active: a.active, in_production: a.in_production });
+      map_url: a.map_url || "", install_dir: a.install_dir || "", ask_enabled: a.ask_enabled, active: a.active, in_production: a.in_production });
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setErr("");
-    const body = { ...form, url: form.url || null, repo: form.repo || null, owner: form.owner || null, map_url: form.map_url || null };
+    const body = { ...form, url: form.url || null, repo: form.repo || null, owner: form.owner || null, map_url: form.map_url || null, install_dir: form.install_dir || null };
     try {
       if (editing === "new") {
         const a = await api<AppRow>("/api/apps", { method: "POST", json: body });
@@ -85,6 +85,8 @@ export default function AppsPage() {
               <label>Address</label><input {...f("url")} placeholder="https://partners.changecubed.co.za" />
               <label>Repo</label><input {...f("repo")} placeholder="shanuhoosen/PartnerNetwork" />
               <label>Owner</label><input {...f("owner")} />
+              <label>Folder on the server (under ~/apps; the short name if empty)</label>
+              <input {...f("install_dir")} placeholder="partners" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,119}" />
               <label>"How it works (map)" page in the app</label><input {...f("map_url")} placeholder="https://partners.changecubed.co.za/how-it-works" />
               <label>Sites allowed to show the panel (one per line)</label>
               <textarea {...f("allowed_origins")} placeholder="https://partners.changecubed.co.za" style={{ minHeight: 70 }} />

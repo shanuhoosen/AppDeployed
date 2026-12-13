@@ -68,6 +68,7 @@ class AppIn(BaseModel):
     allowed_origins: str = Field(default="", max_length=4000)
     help_guide: str = Field(default="", max_length=200_000)
     suggested_questions: str = Field(default="", max_length=4000)
+    install_dir: str | None = Field(default=None, max_length=120, pattern=r"^([A-Za-z0-9][A-Za-z0-9._-]{0,119})?$")
     map_url: str | None = Field(default=None, max_length=300)
     ask_enabled: bool = True
 
@@ -80,6 +81,7 @@ class AppUpdate(BaseModel):
     allowed_origins: str | None = Field(default=None, max_length=4000)
     help_guide: str | None = Field(default=None, max_length=200_000)
     suggested_questions: str | None = Field(default=None, max_length=4000)
+    install_dir: str | None = Field(default=None, max_length=120, pattern=r"^([A-Za-z0-9][A-Za-z0-9._-]{0,119})?$")
     map_url: str | None = Field(default=None, max_length=300)
     ask_enabled: bool | None = None
     active: bool | None = None

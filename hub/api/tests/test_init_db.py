@@ -50,3 +50,16 @@ def test_dashboard_panel_follows_a_new_address(db, monkeypatch):
     hub = db.query(App).filter_by(slug="feedback-hub").one()
     db.refresh(hub)
     assert hub.allowed_origins.splitlines() == ["http://dash.test", "http://localhost:3041"]
+
+
+def test_adds_columns_new_versions_need(db):
+    from sqlalchemy import inspect, text
+
+    from app.db import engine
+    from scripts import init_db
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE apps DROP COLUMN install_dir"))
+    assert "install_dir" not in {c["name"] for c in inspect(engine).get_columns("apps")}
+    assert init_db.add_missing_columns() == ["apps.install_dir"]
+    assert "install_dir" in {c["name"] for c in inspect(engine).get_columns("apps")}
+    assert init_db.add_missing_columns() == []
