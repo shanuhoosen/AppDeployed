@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 export type Series = { key: string; label: string; color: string };
 type Row = Record<string, number | string>;
 
-const W = 640, H = 200, L = 48, R = 12, T = 12, B = 26;
+const W = 640, H = 200, L = 66, R = 12, T = 12, B = 26;
 
 function timeLabel(iso: string, long: boolean) {
   const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
@@ -48,24 +48,20 @@ export default function LineChart({ title, rows, series, max, format, longTime }
           <svg ref={ref} viewBox={`0 0 ${W} ${H}`} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label={title}>
             {ticks.map((t, i) => (
               <g key={i}>
-                <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={i === 0 ? "#474747" : "#303030"} strokeWidth="1" />
+                <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style={{ stroke: i === 0 ? "var(--axis)" : "var(--grid)" }} strokeWidth="1" />
                 <text x={L - 6} y={y(t) + 4} textAnchor="end" className="axis">{format(t)}</text>
               </g>
             ))}
             <text x={L} y={H - 6} className="axis">{timeLabel(String(rows[0].t), !!longTime)}</text>
             <text x={W - R} y={H - 6} textAnchor="end" className="axis">{timeLabel(String(rows[rows.length - 1].t), !!longTime)}</text>
             {series.map((s) => (
-              <polyline key={s.key} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+              <polyline key={s.key} fill="none" style={{ stroke: s.color }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
                 points={rows.map((r, i) => `${x(i)},${y(Number(r[s.key]) || 0)}`).join(" ")} />
             ))}
-            {series.length > 1 && series.map((s) => {
-              const last = rows[rows.length - 1];
-              return <text key={s.key} x={W - R - 2} y={y(Number(last[s.key]) || 0) - 6} textAnchor="end" className="axis">{s.label}</text>;
-            })}
             {h && hover !== null && (
               <g>
-                <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#9ca3af" strokeWidth="1" />
-                {series.map((s) => <circle key={s.key} cx={x(hover)} cy={y(Number(h[s.key]) || 0)} r="4" fill={s.color} stroke="#1a2030" strokeWidth="2" />)}
+                <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} style={{ stroke: "var(--muted)" }} strokeWidth="1" />
+                {series.map((s) => <circle key={s.key} cx={x(hover)} cy={y(Number(h[s.key]) || 0)} r="4" style={{ fill: s.color, stroke: "var(--panel)" }} strokeWidth="2" />)}
               </g>
             )}
           </svg>

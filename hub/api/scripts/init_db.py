@@ -35,14 +35,27 @@ def main() -> int:
                                            "How do I add the feedback panel to an app?",
                        map_url="/map"))
             print(f"Registered the dashboard as app '{HUB_APP_SLUG}'.")
-        elif guide and hub.help_guide != guide:
-            hub.help_guide = guide
-            print("Updated the dashboard's help guide from HELP.md.")
+        else:
+            if guide and hub.help_guide != guide:
+                hub.help_guide = guide
+                print("Updated the dashboard's help guide from HELP.md.")
+            # The dashboard's own panel must be allowed from wherever the dashboard now runs (its address can change).
+            origins = [o.strip() for o in hub.allowed_origins.splitlines() if o.strip()]
+            if s.frontend_origin.rstrip("/") not in [o.rstrip("/") for o in origins]:
+                hub.allowed_origins = "\n".join(origins + [s.frontend_origin.rstrip("/")])
+                hub.url = s.frontend_origin
+                print(f"Allowed the dashboard's feedback panel from {s.frontend_origin}.")
 
-        if db.scalar(select(func.count()).select_from(ChecklistItem)) == 0:
-            for n, (title, text) in enumerate(GUIDELINES, start=1):
-                db.add(ChecklistItem(number=n, title=title, description=text))
-            print(f"Loaded the {len(GUIDELINES)} deployment guidelines into the checklist.")
+        have = {t.lower() for t in db.scalars(select(ChecklistItem.title)).all()}
+        number = db.scalar(select(func.max(ChecklistItem.number))) or 0
+        added = 0
+        for title, text in GUIDELINES:
+            if title.lower() not in have:
+                number += 1
+                added += 1
+                db.add(ChecklistItem(number=number, title=title, description=text))
+        if added:
+            print(f"Added {added} deployment guideline(s) to the checklist.")
 
         if s.admin_email:
             pw_file = Path(s.admin_password_file).expanduser()

@@ -85,18 +85,18 @@ BRAND_DIR = Path(__file__).resolve().parent.parent / "brand"
 
 
 @app.get("/v1/brand")
-def brand(request: Request):
+def brand():
     """The standard Changecubed footer every app shows (guideline 12). Public; edited in the dashboard's Settings."""
     from datetime import datetime
 
     from . import settings_store
     with SessionLocal() as db:
         g = lambda k: settings_store.get(db, k)  # noqa: E731
-        base = str(request.base_url).rstrip("/")
         return JSONResponse({
             "copyright": g("footer_copyright").replace("{year}", str(datetime.now().year)),
             "email": g("footer_email"), "site_url": g("footer_site_url"), "store_url": g("footer_store_url"),
-            "logo_url": f"{base}/brand/logo-on-dark.svg", "logo_light_url": f"{base}/brand/logo-on-light.svg",
+            # relative: the widget resolves them against the hub address it was given (works behind any proxy)
+            "logo_url": "/brand/logo-on-dark.svg", "logo_light_url": "/brand/logo-on-light.svg",
         }, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300"})
 
 

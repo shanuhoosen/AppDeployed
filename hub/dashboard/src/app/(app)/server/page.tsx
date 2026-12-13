@@ -16,7 +16,8 @@ type Snap = {
 };
 type Sample = { t: string; cpu: number; memory: number; disk: number; net_in: number; net_out: number };
 
-const BLUE = "#338ced", ORANGE = "#e76624";   // validated pair for the dark surface
+// Validated pairs: #338ced/#e76624 on the dark surface, #257de0/#f47230 on the light one (set per theme in globals.css)
+const BLUE = "var(--series1)", ORANGE = "var(--series2)";
 const LEVEL = { good: { icon: "●", label: "OK" }, warning: { icon: "▲", label: "High" }, critical: { icon: "■", label: "Critical" } };
 const RANGES = [{ h: 1, label: "Last hour" }, { h: 24, label: "24 hours" }, { h: 168, label: "7 days" }];
 const pct = (v: number) => `${Math.round(v)}%`;

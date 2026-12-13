@@ -88,9 +88,9 @@ export default function AppsPage() {
               <label>"How it works (map)" page in the app</label><input {...f("map_url")} placeholder="https://partners.changecubed.co.za/how-it-works" />
               <label>Sites allowed to show the panel (one per line)</label>
               <textarea {...f("allowed_origins")} placeholder="https://partners.changecubed.co.za" style={{ minHeight: 70 }} />
-              <label><input type="checkbox" checked={form.ask_enabled} onChange={(e) => setForm({ ...form, ask_enabled: e.target.checked })} /> Ask bot on</label>
-              {editing !== "new" && <label><input type="checkbox" checked={!!form.in_production} onChange={(e) => setForm({ ...form, in_production: e.target.checked })} /> In production (shows on the Checklist)</label>}
-              {editing !== "new" && <label><input type="checkbox" checked={form.active !== false} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active</label>}
+              <label className="check"><input type="checkbox" checked={form.ask_enabled} onChange={(e) => setForm({ ...form, ask_enabled: e.target.checked })} /> Ask bot on</label>
+              {editing !== "new" && <label className="check"><input type="checkbox" checked={!!form.in_production} onChange={(e) => setForm({ ...form, in_production: e.target.checked })} /> In production (shows on the Checklist)</label>}
+              {editing !== "new" && <label className="check"><input type="checkbox" checked={form.active !== false} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active</label>}
             </div>
             <div>
               <label>Suggested questions (one per line, up to 8)</label>
@@ -100,7 +100,7 @@ export default function AppsPage() {
             </div>
           </div>
           {err && <p className="err">{err}</p>}
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <div className="actions">
             <button className="btn">Save</button>
             <button type="button" className="btn secondary" onClick={() => setEditing(null)}>Cancel</button>
           </div>

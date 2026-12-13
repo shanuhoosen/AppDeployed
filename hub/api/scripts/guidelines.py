@@ -1,5 +1,5 @@
-"""The deployment guidelines as Shanu first wrote them. init_db loads them only into an empty checklist; after that the
-list lives in the database and is edited on the dashboard's Checklist screen."""
+"""The deployment guidelines as Shanu wrote them. init_db adds any of these the database does not have yet (matched by
+title), so a new one here reaches existing installs; everything else is edited on the dashboard's Checklist screen."""
 
 GUIDELINES = [
     ("Dynamic, nothing hardcoded", "Nothing is hardcoded that should be stored in a database. Build dynamic apps, not static ones."),
@@ -18,4 +18,7 @@ GUIDELINES = [
     ("Forgot password", "There is a forgot password option."),
     ("Non-root, minimal ports", "The app runs as a non-root user and exposes only the ports it needs."),
     ("Automated tests pass in CI", "There are automated tests and they pass in CI."),
+    ("Light and dark mode", "A sun/moon switch changes between light and dark mode on every page, and the choice is remembered."),
+    ("Favicon", "The app has its own favicon, so it is easy to find among open browser tabs."),
+    ("QA: layout and alignment", "Every screen is checked at desktop and phone widths: content is centred, and forms, labels, textboxes and buttons line up with consistent sizes and spacing."),
 ]

@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { Footer } from "@/components/Shell";
+import ThemeSwitch from "@/components/ThemeSwitch";
 
 function ResetForm() {
   const token = useSearchParams().get("token") || "";
@@ -41,5 +42,5 @@ function ResetForm() {
 }
 
 export default function ResetPage() {
-  return <div className="auth"><Suspense><ResetForm /></Suspense><div style={{ flex: 1 }} /><Footer /></div>;
+  return <div className="auth"><div className="auth-top"><ThemeSwitch /></div><div className="auth-center"><Suspense><ResetForm /></Suspense></div><Footer /></div>;
 }

@@ -31,7 +31,7 @@ export default function OverviewPage() {
           <div className="card" key={a.id}>
             <h3><Link href={`/items?app=${a.slug}&status=open`}>{a.name}</Link>{!a.active ? <span className="badge">inactive</span> : a.in_production ? <span className="badge closed">in production</span> : null}</h3>
             <div className="small muted"><span className={`dot ${a.live ? "live" : ""}`} />{a.live ? "Live" : "Not seen recently"} · last check-in {when(a.last_seen_at)}{a.version ? ` · v${a.version}` : ""}</div>
-            <div className="stats" style={{ margin: "10px 0 0" }}>
+            <div className="mini">
               <div><b>{a.open}</b> <span className="muted">open</span></div>
               <div><b>{a.unanswered_asks}</b> <span className="muted">unanswered</span></div>
               <div><b>{a.closed}</b> <span className="muted">closed</span></div>

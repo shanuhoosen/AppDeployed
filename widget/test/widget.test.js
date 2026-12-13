@@ -143,3 +143,28 @@ describe("footer", () => {
     expect(offline.shadowRoot.textContent).toContain("info@changecubed.co.za");
   });
 });
+
+describe("light and dark", () => {
+  const { themeSwitch, footer, Widget } = require("../src/changecubed-widget.js");
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it("panel and footer follow the page theme, and the switch sets and saves it", async () => {
+    document.documentElement.setAttribute("data-theme", "dark");
+    const w = new Widget({ app: "demo", hub: "https://hub.test", getToken: () => "t", fetch: () => res(200, CONFIG) });
+    await w.mount();
+    const panelHost = document.getElementById("changecubed-feedback");
+    const foot = document.createElement("div");
+    await footer(foot, { hub: "https://hub.test", fetch: () => res(200, { logo_url: "/d.svg", logo_light_url: "/l.svg" }) });
+    expect(panelHost.getAttribute("data-theme")).toBe("dark");
+    const sw = themeSwitch(document.createElement("div"));
+    const [light] = sw.shadowRoot.querySelectorAll("button");
+    light.click();
+    await flush();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(localStorage.getItem("cc-theme")).toBe("light");
+    expect(panelHost.getAttribute("data-theme")).toBe("light");
+    expect(foot.getAttribute("data-theme")).toBe("light");
+    expect(foot.shadowRoot.querySelector("img").getAttribute("src")).toBe("https://hub.test/l.svg");
+    expect(light.getAttribute("aria-pressed")).toBe("true");
+  });
+});

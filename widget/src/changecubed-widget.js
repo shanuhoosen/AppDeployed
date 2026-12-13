@@ -10,6 +10,9 @@
  * with a data-changecubed-footer attribute, or at the end of the page with data-footer="auto" on the script tag.
  * Its text and links come from the hub (/v1/brand, edited in the dashboard's Settings).
  *
+ * Light / dark: the panel and footer follow data-theme="light|dark" on <html> (or the system setting). For the standard
+ * sun/moon switch, add an element with data-changecubed-theme-switch where it should appear.
+ *
  * data-token-url is an endpoint on the app's own backend that returns {"token": "..."} for the signed-in person
  * (see server/ for the signing helpers). Everything the panel shows (suggested questions, map link, answers) comes
  * from the hub, so nothing about the app is hardcoded here.
@@ -24,45 +27,47 @@
   var STATUS = { new: "New", in_progress: "In progress", planned: "Planned", closed: "Closed" };
 
   var CSS = [
-    ":host{all:initial;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;color:#e5e7eb}",
+    ":host{all:initial;--bg:#1a2030;--ln:#2b3447;--ln2:#3b4a66;--fl:#111827;--fln:#4b5b7a;--t:#e5e7eb;--t2:#cbd5e1;--mu:#9ca3af;--chip:#273043;--ac:#0f766e;--onac:#ecfeff;--focus:#5eead4;--lk:#60a5fa;--nb:#3b2f13;--nl:#6b5420;--nt:#fde68a;--okb:#14532d;--rep:#a7f3d0;--err:#fca5a5}"+
+    ":host([data-theme=light]){--bg:#ffffff;--ln:#e2e5ea;--ln2:#c4cad4;--fl:#f8fafc;--fln:#b6bfcc;--t:#111827;--t2:#374151;--mu:#5b6472;--chip:#eef1f5;--ac:#0f766e;--onac:#ffffff;--focus:#0f766e;--lk:#1d4ed8;--nb:#fef3c7;--nl:#f59e0b;--nt:#78350f;--okb:#dcfce7;--rep:#065f46;--err:#b91c1c}"+
+    ":host{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;color:var(--t)}",
     "*{box-sizing:border-box;font-family:inherit}",
-    ".launcher{position:fixed;bottom:20px;z-index:2147483000;background:#0f766e;color:#fff;border:0;border-radius:999px;",
+    ".launcher{position:fixed;bottom:20px;z-index:2147483000;background:var(--ac);color:#fff;border:0;border-radius:999px;",
     "padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}",
-    ".launcher:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #5eead4;outline-offset:2px}",
+    ".launcher:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}",
     ".right{right:20px}.left{left:20px}",
     ".panel{position:fixed;bottom:72px;z-index:2147483001;width:392px;max-width:calc(100vw - 24px);height:560px;",
-    "max-height:calc(100vh - 96px);background:#1a2030;border:1px solid #2b3447;border-radius:12px;display:flex;",
+    "max-height:calc(100vh - 96px);background:var(--bg);border:1px solid var(--ln);border-radius:12px;display:flex;",
     "flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}",
     ".panel[hidden]{display:none}",
     ".head{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px}",
-    ".tabs{display:inline-flex;background:#111827;border:1px solid #2b3447;border-radius:8px;padding:2px}",
-    ".tab{background:none;border:0;color:#cbd5e1;padding:5px 10px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px}",
-    ".tab[aria-selected=true]{background:#273043;color:#fff}",
-    ".map{color:#60a5fa;text-decoration:none;font-size:13px}.map:hover{text-decoration:underline}",
-    ".close{background:none;border:0;color:#94a3b8;font-size:18px;cursor:pointer;margin-left:8px}",
+    ".tabs{display:inline-flex;background:var(--fl);border:1px solid var(--ln);border-radius:8px;padding:2px}",
+    ".tab{background:none;border:0;color:var(--t2);padding:5px 10px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px}",
+    ".tab[aria-selected=true]{background:var(--chip);color:var(--t)}",
+    ".map{color:var(--lk);text-decoration:none;font-size:13px}.map:hover{text-decoration:underline}",
+    ".close{background:none;border:0;color:var(--mu);font-size:18px;cursor:pointer;margin-left:8px}",
     ".body{flex:1;overflow:auto;padding:0 12px 8px}",
-    ".intro{color:#9ca3af;font-size:13px;line-height:1.4;margin:0 0 10px}",
-    ".chip{display:block;width:100%;text-align:left;background:#111827;border:1px solid #2b3447;color:#f3f4f6;",
+    ".intro{color:var(--mu);font-size:13px;line-height:1.4;margin:0 0 10px}",
+    ".chip{display:block;width:100%;text-align:left;background:var(--fl);border:1px solid var(--ln);color:var(--t);",
     "border-radius:8px;padding:10px;margin:0 0 8px;cursor:pointer;font-size:13px;font-weight:600}",
-    ".chip:hover{border-color:#3b4a66}",
+    ".chip:hover{border-color:var(--ln2)}",
     ".msg{border-radius:8px;padding:9px 10px;margin:0 0 8px;line-height:1.45;white-space:pre-wrap;font-size:13px}",
-    ".msg.user{background:#273043;margin-left:32px}.msg.bot{background:#111827;border:1px solid #2b3447;margin-right:16px}",
-    ".msg.note{background:#3b2f13;border:1px solid #6b5420;color:#fde68a}",
-    ".foot{padding:10px 12px 12px;border-top:1px solid #232b3b}",
+    ".msg.user{background:var(--chip);margin-left:32px}.msg.bot{background:var(--fl);border:1px solid var(--ln);margin-right:16px}",
+    ".msg.note{background:var(--nb);border:1px solid var(--nl);color:var(--nt)}",
+    ".foot{padding:10px 12px 12px;border-top:1px solid var(--ln)}",
     ".row{display:flex;gap:8px}",
-    "input,textarea,select{width:100%;background:#111827;border:1px solid #4b5b7a;color:#f3f4f6;border-radius:8px;padding:9px 10px;font-size:13px}",
+    "input,textarea,select{width:100%;background:var(--fl);border:1px solid var(--fln);color:var(--t);border-radius:8px;padding:9px 10px;font-size:13px}",
     "textarea{min-height:110px;resize:vertical}",
-    ".primary{background:#0f766e;color:#ecfeff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}",
+    ".primary{background:var(--ac);color:var(--onac);border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}",
     ".primary:disabled{opacity:.5;cursor:default}",
-    ".hint{color:#9ca3af;font-size:12px;margin:8px 0 0}",
-    "label{display:block;color:#cbd5e1;font-size:12px;margin:0 0 4px}",
+    ".hint{color:var(--mu);font-size:12px;margin:8px 0 0}",
+    "label{display:block;color:var(--t2);font-size:12px;margin:0 0 4px}",
     ".field{margin:0 0 10px}",
-    ".item{border:1px solid #2b3447;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13px}",
-    ".item .meta{display:flex;justify-content:space-between;color:#9ca3af;font-size:12px;margin:0 0 4px}",
-    ".badge{border-radius:999px;padding:1px 8px;background:#273043;color:#e5e7eb}.badge.closed{background:#14532d}",
-    ".reply{margin-top:6px;color:#a7f3d0}",
-    ".err{color:#fca5a5;font-size:12px;margin:6px 0 0}",
-    "h3{font-size:13px;margin:14px 0 8px;color:#cbd5e1}"
+    ".item{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13px}",
+    ".item .meta{display:flex;justify-content:space-between;color:var(--mu);font-size:12px;margin:0 0 4px}",
+    ".badge{border-radius:999px;padding:1px 8px;background:var(--chip);color:var(--t)}.badge.closed{background:var(--okb)}",
+    ".reply{margin-top:6px;color:var(--rep)}",
+    ".err{color:var(--err);font-size:12px;margin:6px 0 0}",
+    "h3{font-size:13px;margin:14px 0 8px;color:var(--t2)}"
   ].join("");
 
   function el(tag, attrs, children) {
@@ -136,6 +141,7 @@
     var self = this;
     var host = el("div", { id: "changecubed-feedback" });
     (target || document.body).appendChild(host);
+    follow(host, null);
     var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
     self.root = root;
     root.appendChild(el("style", { text: CSS }));
@@ -297,6 +303,79 @@
     }, function (e) { self.mine.textContent = ""; self.mine.appendChild(el("p", { "class": "err", text: e.message })); });
   };
 
+  // ---- light / dark ----------------------------------------------------------------------------------------------
+  // The panel and footer follow the page: data-theme="light|dark" (or class "light"/"dark") on <html>, else the
+  // system setting. themeSwitch() gives any app the standard sun/moon switch, saved in localStorage "cc-theme".
+
+  var THEME_KEY = "cc-theme";
+  var themed = [];
+
+  function pageTheme() {
+    var h = document.documentElement;
+    var t = h.getAttribute("data-theme");
+    if (t === "light" || t === "dark") return t;
+    if (h.classList.contains("dark")) return "dark";
+    if (h.classList.contains("light")) return "light";
+    return global.matchMedia && global.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  }
+
+  function follow(host, redraw) {
+    themed.push({ host: host, redraw: redraw });
+    host.setAttribute("data-theme", pageTheme());
+  }
+
+  function retheme() {
+    var t = pageTheme();
+    themed.forEach(function (x) {
+      if (x.host.getAttribute("data-theme") !== t) { x.host.setAttribute("data-theme", t); if (x.redraw) x.redraw(); }
+    });
+  }
+
+  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+    new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    if (global.matchMedia) {
+      var mq = global.matchMedia("(prefers-color-scheme: light)");
+      if (mq.addEventListener) mq.addEventListener("change", retheme);
+    }
+  }
+
+  function setTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    try { global.localStorage.setItem(THEME_KEY, t); } catch (e) { /* private mode */ }
+    retheme();
+  }
+
+  var SUN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
+
+  function themeSwitch(target) {
+    var saved = null;
+    try { saved = global.localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
+    if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
+    var host = target || el("div");
+    var root = host.shadowRoot || (host.attachShadow ? host.attachShadow({ mode: "open" }) : host);
+    root.textContent = "";
+    root.appendChild(el("style", { text: ":host{display:inline-block}" +
+      ".sw{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:var(--chip);border:1px solid var(--ln)}" +
+      "button{border:0;background:none;color:var(--mu);width:30px;height:26px;border-radius:999px;display:grid;place-items:center;cursor:pointer}" +
+      "button[aria-pressed=true]{background:var(--bg);color:var(--t);box-shadow:0 1px 2px rgba(0,0,0,.2)}" +
+      ":host{--chip:#273043;--ln:#2b3447;--mu:#9ca3af;--bg:#1a2030;--t:#e5e7eb}" +
+      ":host([data-theme=light]){--chip:#eef1f5;--ln:#e2e5ea;--mu:#5b6472;--bg:#fff;--t:#111827}" }));
+    var light = el("button", { type: "button", "aria-label": "Light mode", title: "Light mode", onclick: function () { setTheme("light"); } });
+    var dark = el("button", { type: "button", "aria-label": "Dark mode", title: "Dark mode", onclick: function () { setTheme("dark"); } });
+    light.innerHTML = SUN;   // fixed icons from this file, never from data
+    dark.innerHTML = MOON;
+    root.appendChild(el("div", { "class": "sw", role: "group", "aria-label": "Colour theme" }, [light, dark]));
+    var mark = function () {
+      var t = pageTheme();
+      light.setAttribute("aria-pressed", String(t === "light"));
+      dark.setAttribute("aria-pressed", String(t === "dark"));
+    };
+    follow(host, mark);
+    mark();
+    return host;
+  }
+
   // ---- standard footer -----------------------------------------------------------------------------------------
 
   var FOOTER_DEFAULTS = {
@@ -306,6 +385,7 @@
   };
   var FOOTER_CSS = [
     ":host{display:block;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px;color:var(--cc-footer-text,#a1a1aa)}",
+    ":host([data-theme=light]){--cc-footer-bg:#ffffff;--cc-footer-line:#e2e5ea;--cc-footer-text:#5b6472;--cc-footer-link:#111827}",
     ".bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;",
     "background:var(--cc-footer-bg,#0b0b0d);border-top:1px solid var(--cc-footer-line,#27272a)}",
     ".brand{display:flex;align-items:center;gap:10px}.brand img{height:28px;width:auto}",
@@ -321,7 +401,9 @@
     var root = host.shadowRoot || (host.attachShadow ? host.attachShadow({ mode: "open" }) : host);
     root.textContent = "";
     root.appendChild(el("style", { text: FOOTER_CSS }));
-    var logo = b.logo_url ? el("img", { src: safeUrl(b.logo_url, ""), alt: "Change\u00b3", width: "27", height: "28" }) : null;
+    var light = host.getAttribute("data-theme") === "light";
+    var src = light && b.logo_light_url ? b.logo_light_url : b.logo_url;
+    var logo = src ? el("img", { src: safeUrl(src, ""), alt: "Change\u00b3", width: "27", height: "28" }) : null;
     var link = function (href, text) { return el("a", { href: href, target: "_blank", rel: "noopener", text: text }); };
     root.appendChild(el("footer", { "class": "bar", role: "contentinfo" }, [
       el("div", { "class": "brand" }, [logo, el("span", { text: b.copyright })]),
@@ -337,13 +419,20 @@
     var o = opts || {};
     var host = target || el("div", { "data-changecubed-footer": "" });
     if (!target) document.body.appendChild(host);
-    drawFooter(host, FOOTER_DEFAULTS);
+    var brand = FOOTER_DEFAULTS;
+    follow(host, function () { drawFooter(host, brand); });
+    drawFooter(host, brand);
     if (!o.hub) return Promise.resolve(host);
     var f = o.fetch || global.fetch.bind(global);
     return f(String(o.hub).replace(/\/+$/, "") + "/v1/brand", { credentials: "omit" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (b) {
-        if (b) drawFooter(host, Object.assign({}, FOOTER_DEFAULTS, b));
+        if (b) {
+          var base = String(o.hub).replace(/\/+$/, "");
+          ["logo_url", "logo_light_url"].forEach(function (k) { if (b[k] && b[k].charAt(0) === "/") b[k] = base + b[k]; });
+          brand = Object.assign({}, FOOTER_DEFAULTS, b);
+          drawFooter(host, brand);
+        }
         return host;
       }, function () { return host; });
   }
@@ -359,12 +448,13 @@
       var spots = document.querySelectorAll("[data-changecubed-footer]");
       if (spots.length) Array.prototype.forEach.call(spots, function (n) { footer(n, { hub: hubUrl }); });
       else if (script.getAttribute("data-footer") === "auto") footer(null, { hub: hubUrl });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-changecubed-theme-switch]"), function (n) { themeSwitch(n); });
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
     return w;
   }
 
-  var api = { Widget: Widget, footer: footer, init: function (opts) { var w = new Widget(opts); w.mount(opts.target); return w; } };
+  var api = { Widget: Widget, footer: footer, themeSwitch: themeSwitch, setTheme: setTheme, init: function (opts) { var w = new Widget(opts); w.mount(opts.target); return w; } };
   global.ChangecubedWidget = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else api.instance = autoInit();

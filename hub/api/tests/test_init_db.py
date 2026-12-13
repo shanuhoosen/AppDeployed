@@ -37,3 +37,16 @@ def test_no_admin_password_in_code():
 def test_sql_schema_matches_models():
     from scripts import make_schema
     assert make_schema.OUT.read_text() == make_schema.render(), "run: python -m scripts.make_schema"
+
+
+def test_dashboard_panel_follows_a_new_address(db, monkeypatch):
+    from app.config import get_settings
+    path = os.environ["ADMIN_PASSWORD_FILE"]
+    with open(path, "w") as f:
+        f.write("a long admin password from the file\n")
+    init_db.main()
+    monkeypatch.setattr(get_settings(), "frontend_origin", "http://localhost:3041")
+    init_db.main()
+    hub = db.query(App).filter_by(slug="feedback-hub").one()
+    db.refresh(hub)
+    assert hub.allowed_origins.splitlines() == ["http://dash.test", "http://localhost:3041"]

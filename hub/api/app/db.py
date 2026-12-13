@@ -15,8 +15,12 @@ class Base(DeclarativeBase):
 def _engine():
     url = database_url()
     if url.startswith("sqlite"):
-        # one shared connection, so an in-memory test database lives as long as the process
-        return create_engine(url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        args = {"check_same_thread": False, "timeout": 30}
+        if ":memory:" in url or url.rstrip("/") in ("sqlite:", "sqlite:/"):
+            # one shared connection, so an in-memory test database lives as long as the process
+            return create_engine(url, connect_args=args, poolclass=StaticPool)
+        # a file database gets a connection per thread, so the monitor thread and requests never share one
+        return create_engine(url, connect_args=args)
     return create_engine(url, pool_pre_ping=True, pool_recycle=1800, pool_size=10, max_overflow=10)
 
 

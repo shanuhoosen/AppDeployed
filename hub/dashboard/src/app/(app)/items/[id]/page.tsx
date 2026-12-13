@@ -52,7 +52,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
           <select id="status" value={status} onChange={(e) => setStatus(e.target.value)}>
             {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <div className="actions">
             <button className="btn secondary" disabled={busy} onClick={() => save()}>Save</button>
             {item.status !== "closed" && <button className="btn" disabled={busy} onClick={() => save("closed")}>Close and email {item.user_name || "them"}</button>}
           </div>

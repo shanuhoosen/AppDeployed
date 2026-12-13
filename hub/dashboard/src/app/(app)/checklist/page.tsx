@@ -57,7 +57,7 @@ export default function ChecklistPage() {
       <h1>Deployment checklist</h1>
       <p className="muted">Every app in production against every deployment guideline. {admin ? "Click a cell to record the check." : ""}</p>
       <div className="filters">
-        <label style={{ margin: 0 }}><input type="checkbox" checked={!!all} onChange={(e) => setAll(e.target.checked)} /> Also show apps not yet in production</label>
+        <label className="check" style={{ margin: 0 }}><input type="checkbox" checked={!!all} onChange={(e) => setAll(e.target.checked)} /> Also show apps not yet in production</label>
         <span className="small muted">Mark an app as in production on the Apps screen.</span>
       </div>
       {err && <p className="err">{err}</p>}
@@ -103,7 +103,7 @@ export default function ChecklistPage() {
                         </select>
                         <label htmlFor="cnote">Note (what was checked, or what is missing)</label>
                         <textarea id="cnote" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} style={{ minHeight: 60 }} />
-                        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                        <div className="actions">
                           <button className="btn" onClick={save}>Save</button>
                           <button className="btn secondary" onClick={() => setOpen(null)}>Cancel</button>
                         </div>
@@ -117,14 +117,14 @@ export default function ChecklistPage() {
         </div>
       )}
       {admin && (
-        <form className="card field-full" onSubmit={addGuideline} style={{ marginTop: 20, maxWidth: 640 }}>
+        <form className="card field-full form-narrow" onSubmit={addGuideline} style={{ marginTop: 24 }}>
           <h3>Add a guideline</h3>
           <p className="small muted">The list grows here: a new guideline appears for every app as “Not checked”.</p>
           <label htmlFor="gtitle">Title</label>
           <input id="gtitle" value={newItem.title} onChange={(e) => setNewItem({ ...newItem, title: e.target.value })} required minLength={2} />
           <label htmlFor="gdesc">What to check</label>
           <textarea id="gdesc" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} style={{ minHeight: 60 }} />
-          <button className="btn" style={{ marginTop: 10 }}>Add guideline</button>
+          <div className="actions"><button className="btn">Add guideline</button></div>
         </form>
       )}
     </>

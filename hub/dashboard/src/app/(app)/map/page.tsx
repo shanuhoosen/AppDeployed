@@ -32,10 +32,10 @@ function MapView() {
       <p className="muted">{level.intro}</p>
       <div className="map" role="list">
         <svg viewBox={`0 0 ${width} ${H + PAD * 2}`} aria-label={level.title}>
-          <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5eead4" /></marker></defs>
+          <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style={{ fill: "var(--accent2)" }} /></marker></defs>
           {level.steps.slice(1).map((_, i) => {
             const x1 = PAD + (i + 1) * W + i * GAP, x2 = x1 + GAP;
-            return <line key={i} x1={x1 + 2} y1={PAD + H / 2} x2={x2 - 4} y2={PAD + H / 2} stroke="#5eead4" strokeWidth="2" markerEnd="url(#arrow)" />;
+            return <line key={i} x1={x1 + 2} y1={PAD + H / 2} x2={x2 - 4} y2={PAD + H / 2} style={{ stroke: "var(--accent2)" }} strokeWidth="2" markerEnd="url(#arrow)" />;
           })}
           {level.steps.map((s, i) => {
             const x = PAD + i * (W + GAP), go = !!(s.drill || s.href);

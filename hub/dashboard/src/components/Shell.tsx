@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, Me } from "@/lib/api";
+import ThemeSwitch from "@/components/ThemeSwitch";
 
 declare global {
   interface Window { ChangecubedWidget?: { init: (o: Record<string, unknown>) => unknown } }
@@ -21,20 +22,22 @@ const NAV = [
   { href: "/help", label: "Help" },
 ];
 
-type Brand = { copyright: string; email: string; site_url: string; store_url: string; logo_url: string | null };
+type Brand = { copyright: string; email: string; site_url: string; store_url: string };
 const BRAND_DEFAULT: Brand = { copyright: `© ${new Date().getFullYear()} Change³. All rights reserved.`, email: "info@changecubed.co.za",
-  site_url: "https://www.changecubed.co.za", store_url: "https://apps.changecubed.co.za", logo_url: "/brand/logo-on-dark.svg" };
+  site_url: "https://www.changecubed.co.za", store_url: "https://apps.changecubed.co.za" };
 
 // The standard Changecubed footer. Same text and links as the shared widget's footer: both come from /v1/brand.
 export function Footer() {
   const [b, setB] = useState<Brand>(BRAND_DEFAULT);
   useEffect(() => {
-    fetch("/v1/brand").then((r) => (r.ok ? r.json() : null)).then((d) => d && setB({ ...BRAND_DEFAULT, ...d, logo_url: "/brand/logo-on-dark.svg" })).catch(() => undefined);
+    fetch("/v1/brand").then((r) => (r.ok ? r.json() : null)).then((d) => d && setB({ ...BRAND_DEFAULT, ...d })).catch(() => undefined);
   }, []);
   return (
     <footer className="footer">
+      <div className="footer-inner">
       <div className="foot-brand">
-        {b.logo_url && <img src={b.logo_url} alt="Change³" width={27} height={28} />}
+        <img className="logo-dark" src="/brand/logo-on-dark.svg" alt="Change³" width={27} height={28} />
+        <img className="logo-light" src="/brand/logo-on-light.svg" alt="Change³" width={27} height={28} />
         <span>{b.copyright}</span>
       </div>
       <nav aria-label="Changecubed">
@@ -42,6 +45,7 @@ export function Footer() {
         <a href={b.site_url} target="_blank" rel="noopener noreferrer">changecubed.co.za</a>
         <a href={b.store_url} target="_blank" rel="noopener noreferrer">Apps store</a>
       </nav>
+      </div>
     </footer>
   );
 }
@@ -73,13 +77,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="page">
       <header className="top">
+        <div className="top-inner">
         <div className="brand">Changecubed <span>Feedback</span></div>
         <nav>
           {NAV.filter((n) => !n.admin || me?.role === "admin").map((n) => (
             <Link key={n.href} href={n.href} className={(n.href === "/" ? path === "/" : path.startsWith(n.href)) ? "active" : ""}>{n.label}</Link>
           ))}
         </nav>
+        <ThemeSwitch />
         <div className="who">{me ? <>{me.full_name} · <button className="link" onClick={logout}>Sign out</button></> : null}</div>
+        </div>
       </header>
       <main className="main">{me ? children : <p className="muted">Loading…</p>}</main>
       <Footer />
