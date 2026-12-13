@@ -22,9 +22,6 @@ SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "iso9660"}
 
 _last_net: tuple[float, int, int] | None = None
 _net_lock = threading.Lock()
-_procs: dict[int, psutil.Process] = {}
-
-
 def _net_rates() -> tuple[float, float]:
     """Bytes per second in and out since the previous call (0 on the first)."""
     global _last_net
@@ -59,24 +56,83 @@ def main_disk_percent(ds: list[dict]) -> float:
     return (root or max(ds, key=lambda d: d["total"]))["percent"]
 
 
-def top_processes(limit: int = 8) -> list[dict]:
-    rows = []
-    alive = set()
-    for p in psutil.process_iter(["pid", "name", "username", "memory_info"]):
-        alive.add(p.info["pid"])
-        proc = _procs.setdefault(p.info["pid"], p)
-        try:
-            cpu = proc.cpu_percent(None)       # since the previous call; 0 the first time a process is seen
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
+# The busiest-processes list is built by its own background thread and the Server screen reads the cached copy, so
+# a slow scan can never hold up a request. On Windows, reading a process the hub isn't allowed to read can take
+# seconds, so such processes are remembered and skipped, and each scan stops after a short time budget and carries on
+# from where it stopped next time.
+PROC_SCAN_SECONDS = 10       # how often the list is refreshed while someone has the Server screen open
+PROC_BUDGET_SECONDS = 1.0    # the most one scan may spend
+PROC_IDLE_SECONDS = 120      # stop scanning this long after the screen was last viewed
+_procs: dict[int, psutil.Process] = {}
+_proc_rows: dict[int, dict] = {}
+_denied: set[int] = set()
+_cursor = 0
+_proc_lock = threading.Lock()
+_viewed_at = 0.0
+
+
+def scan_processes(budget: float = PROC_BUDGET_SECONDS) -> None:
+    """Refresh the cached process readings, spending at most about `budget` seconds."""
+    global _cursor
+    start = time.monotonic()
+    pids = sorted(psutil.pids())
+    alive = set(pids)
+    if _cursor >= len(pids):
+        _cursor = 0
+    order = pids[_cursor:] + pids[:_cursor]
+    done = 0
+    fresh: dict[int, dict] = {}
+    for pid in order:
+        if time.monotonic() - start > budget:
+            break
+        done += 1
+        if pid in _denied:
             continue
-        mem = p.info["memory_info"].rss if p.info["memory_info"] else 0
-        rows.append({"pid": p.info["pid"], "name": (p.info["name"] or "?")[:60],
-                     "user": (p.info["username"] or "").split("\\")[-1][:30], "cpu_percent": round(cpu, 1), "memory": mem})
-    for pid in list(_procs):
-        if pid not in alive:
-            _procs.pop(pid, None)
+        try:
+            proc = _procs.get(pid) or _procs.setdefault(pid, psutil.Process(pid))
+            with proc.oneshot():
+                cpu = proc.cpu_percent(None)   # since the previous reading; 0 the first time a process is seen
+                mem = proc.memory_info().rss
+                name = proc.name()
+                try:
+                    user = proc.username()
+                except (psutil.AccessDenied, KeyError, OSError):
+                    user = ""
+        except psutil.AccessDenied:
+            _denied.add(pid)
+            continue
+        except (psutil.NoSuchProcess, psutil.ZombieProcess, OSError):
+            continue
+        fresh[pid] = {"pid": pid, "name": (name or "?")[:60], "user": (user or "").split("\\")[-1][:30],
+                      "cpu_percent": round(cpu, 1), "memory": mem}
+    _cursor = (_cursor + done) % max(1, len(pids))
+    with _proc_lock:
+        _proc_rows.update(fresh)
+        for gone in [p for p in _proc_rows if p not in alive]:
+            _proc_rows.pop(gone, None)
+    for gone in [p for p in _procs if p not in alive]:
+        _procs.pop(gone, None)
+    _denied.intersection_update(alive)
+
+
+def top_processes(limit: int = 8) -> list[dict]:
+    """The cached busiest processes; never scans, so it is always quick."""
+    global _viewed_at
+    _viewed_at = time.monotonic()
+    with _proc_lock:
+        rows = list(_proc_rows.values())
     rows.sort(key=lambda r: (r["cpu_percent"], r["memory"]), reverse=True)
     return rows[:limit]
+
+
+def _proc_loop(stop: threading.Event) -> None:
+    while not stop.wait(PROC_SCAN_SECONDS):
+        if time.monotonic() - _viewed_at > PROC_IDLE_SECONDS:
+            continue
+        try:
+            scan_processes()
+        except Exception as e:  # noqa: BLE001  (a failed scan must never stop the API)
+            log.warning("Process scan failed: %s", type(e).__name__)
 
 
 def load_1m() -> float | None:
@@ -134,6 +190,7 @@ def start() -> None:
     interval = get_settings().monitor_interval_seconds
     if interval > 0:
         threading.Thread(target=_loop, args=(interval, _stop), name="server-monitor", daemon=True).start()
+        threading.Thread(target=_proc_loop, args=(_stop,), name="process-scan", daemon=True).start()
 
 
 def stop() -> None:

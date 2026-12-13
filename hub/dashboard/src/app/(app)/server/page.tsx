@@ -94,7 +94,9 @@ export default function ServerPage() {
         <thead><tr><th>Process</th><th>User</th><th>CPU</th><th>Memory</th><th>PID</th></tr></thead>
         <tbody>{snap.processes.map((p) => (
           <tr key={p.pid}><td>{p.name}</td><td>{p.user}</td><td>{p.cpu_percent}%</td><td>{bytes(p.memory)}</td><td className="muted">{p.pid}</td></tr>
-        ))}</tbody>
+        ))}
+        {snap.processes.length === 0 && <tr><td colSpan={5} className="muted">Gathering the process list, it appears within a few seconds.</td></tr>}
+        </tbody>
       </table>
     </>
   );

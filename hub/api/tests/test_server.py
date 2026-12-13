@@ -48,3 +48,65 @@ def test_admins_only(client, db):
     assert client.get("/api/server").status_code == 401
     client.post("/api/auth/login", json={"email": "staff@changecubed.co.za", "password": "staff password 1"})
     assert client.get("/api/server").status_code == 403
+
+
+class _FakeProc:
+    def __init__(self, pid, denied=False):
+        self.pid, self.denied = pid, denied
+
+    def oneshot(self):
+        import contextlib
+        return contextlib.nullcontext()
+
+    def cpu_percent(self, _):
+        import psutil
+        if self.denied:
+            raise psutil.AccessDenied(self.pid)
+        return float(self.pid)
+
+    def memory_info(self):
+        return type("M", (), {"rss": self.pid * 1000})()
+
+    def name(self):
+        return f"proc{self.pid}"
+
+    def username(self):
+        return "MACHINE\\\\shanu"
+
+
+def test_process_list_is_cached_and_skips_denied(monkeypatch, logged_in):
+    import psutil
+    procs = {1: _FakeProc(1), 2: _FakeProc(2, denied=True), 3: _FakeProc(3)}
+    calls = []
+
+    def make(pid):
+        calls.append(pid)
+        return procs[pid]
+
+    monkeypatch.setattr(monitor, "_procs", {})
+    monkeypatch.setattr(monitor, "_proc_rows", {})
+    monkeypatch.setattr(monitor, "_denied", set())
+    monkeypatch.setattr(psutil, "pids", lambda: list(procs))
+    monkeypatch.setattr(psutil, "Process", make)
+    monitor.scan_processes()
+    monitor.scan_processes()
+    assert calls.count(2) == 1                       # a process we can't read is tried once, then skipped
+    rows = logged_in.get("/api/server").json()["processes"]
+    assert [r["pid"] for r in rows] == [3, 1] and rows[0]["user"] == "shanu"
+    del procs[3]
+    monitor.scan_processes()
+    assert [r["pid"] for r in monitor.top_processes()] == [1]
+
+
+def test_scan_respects_time_budget(monkeypatch):
+    import psutil
+    monkeypatch.setattr(monitor, "_procs", {})
+    monkeypatch.setattr(monitor, "_proc_rows", {})
+    monkeypatch.setattr(monitor, "_denied", set())
+    monkeypatch.setattr(monitor, "_cursor", 0)
+    monkeypatch.setattr(psutil, "pids", lambda: list(range(1, 11)))
+    monkeypatch.setattr(psutil, "Process", _FakeProc)
+    monitor.scan_processes(budget=-1)               # out of time at once: nothing read, nothing blocks
+    assert monitor.top_processes() == []
+    monitor.scan_processes(budget=5)
+    assert len(monitor._proc_rows) == 10
