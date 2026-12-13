@@ -83,6 +83,7 @@ class AppUpdate(BaseModel):
     map_url: str | None = Field(default=None, max_length=300)
     ask_enabled: bool | None = None
     active: bool | None = None
+    in_production: bool | None = None
 
 
 class ItemUpdate(BaseModel):

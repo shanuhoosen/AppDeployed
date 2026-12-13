@@ -53,3 +53,12 @@ pre.code { background: #0b0f18; border: 1px solid var(--line); border-radius: 8p
 .map .node .hint { fill: var(--accent2); font-size: 11px; }
 .crumbs { display: flex; gap: 6px; align-items: center; color: var(--muted); margin-bottom: 8px; }
 .help h2 { margin-top: 28px; } .help li { margin: 4px 0; }
+.checklist td, .checklist th { min-width: 140px; }
+.checklist td:first-child { min-width: 280px; max-width: 380px; }
+.checklist .appcol { text-transform: none; letter-spacing: 0; color: var(--text); font-size: 13px; }
+.checklist .cell { text-align: center; }
+.checklist .cell.clickable { cursor: pointer; } .checklist .cell.clickable:hover { background: #212a3c; }
+.checklist .sym { font-size: 18px; font-weight: 700; }
+.checklist .pass .sym { color: var(--good); } .checklist .fail .sym { color: var(--bad); } .checklist .na .sym { color: var(--muted); } .checklist .pending .sym { color: var(--warn); }
+.progress { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: #273043; font-size: 12px; }
+.progress.done { background: #14532d; } .progress.bad { background: #7f1d1d; }

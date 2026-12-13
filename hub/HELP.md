@@ -16,7 +16,8 @@ The **How it works** screen shows this as a clickable map. Click a step to see m
 
 - **Overview**: every app, whether it is live (it checked in during the last 30 minutes), its open, unanswered and closed items, and the AI tokens it used in the last 30 days.
 - **Items**: every item from every app. Filter by app, status and type, or search by message or person. Click a row to open it.
-- **Apps**: the app registry. Admins add apps, edit each app's help guide and suggested questions, and make new secrets.
+- **Apps**: the app registry. Admins add apps, edit each app's help guide and suggested questions, mark apps as **In production**, and make new secrets.
+- **Checklist**: every app in production against every deployment guideline, with who checked it, when, and a note.
 - **Users**: admins add the people who work on the dashboard.
 - **Settings**: token markup and Ask limits.
 - **Help**: this page.
@@ -43,6 +44,15 @@ You can also set an item to **In progress** or **Planned** with **Save**. The pe
 2. Add an endpoint to the app's backend, `/api/feedback-token`, that returns a signed token for the signed-in person. The signing code for Python and Node is in the **Appdeployed** repo, under `widget/server/`.
 3. Add the script tag shown on the **Apps** screen to the app's pages.
 4. Optionally, call the heartbeat from the app's backend on start-up and every few minutes, so the Overview shows it as live with its version.
+
+## How do I use the deployment checklist?
+
+1. On **Apps**, edit the app and tick **In production** when it goes live. It then appears on **Checklist**.
+2. On **Checklist**, click a cell to record the result for that app and guideline: **Passed**, **Failed**, **Not applicable** or **Not checked**, with a note on what was checked or what is missing.
+3. Each app's column shows how many guidelines it has passed. Not applicable ones are left out of the count. The Overview shows the same count on each app's card.
+4. To add a guideline, use **Add a guideline** at the bottom of the Checklist screen (admins only). It appears for every app as **Not checked**.
+
+Tick **Also show apps not yet in production** to check an app before it goes live.
 
 ## Tokens and billing
 

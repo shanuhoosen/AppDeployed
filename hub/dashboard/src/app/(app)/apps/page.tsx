@@ -5,7 +5,7 @@ import { api, AppRow, Me, when } from "@/lib/api";
 
 const EMPTY = { slug: "", name: "", url: "", repo: "", owner: "", allowed_origins: "", help_guide: "",
   suggested_questions: "", map_url: "", ask_enabled: true };
-type Form = typeof EMPTY & { active?: boolean };
+type Form = typeof EMPTY & { active?: boolean; in_production?: boolean };
 
 function snippet(slug: string) {
   const hub = typeof window !== "undefined" ? window.location.origin : "https://feedback.changecubed.co.za";
@@ -30,7 +30,7 @@ export default function AppsPage() {
     setEditing(a.id);
     setForm({ slug: a.slug, name: a.name, url: a.url || "", repo: a.repo || "", owner: a.owner || "",
       allowed_origins: a.allowed_origins, help_guide: a.help_guide, suggested_questions: a.suggested_questions,
-      map_url: a.map_url || "", ask_enabled: a.ask_enabled, active: a.active });
+      map_url: a.map_url || "", ask_enabled: a.ask_enabled, active: a.active, in_production: a.in_production });
   }
 
   async function save(e: React.FormEvent) {
@@ -89,6 +89,7 @@ export default function AppsPage() {
               <label>Sites allowed to show the panel (one per line)</label>
               <textarea {...f("allowed_origins")} placeholder="https://partners.changecubed.co.za" style={{ minHeight: 70 }} />
               <label><input type="checkbox" checked={form.ask_enabled} onChange={(e) => setForm({ ...form, ask_enabled: e.target.checked })} /> Ask bot on</label>
+              {editing !== "new" && <label><input type="checkbox" checked={!!form.in_production} onChange={(e) => setForm({ ...form, in_production: e.target.checked })} /> In production (shows on the Checklist)</label>}
               {editing !== "new" && <label><input type="checkbox" checked={form.active !== false} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active</label>}
             </div>
             <div>
@@ -110,7 +111,7 @@ export default function AppsPage() {
         <tbody>
           {apps.map((a) => (
             <tr key={a.id}>
-              <td><b>{a.name}</b> {!a.active && <span className="badge">inactive</span>}<div className="small muted">{a.slug}{a.url ? ` · ${a.url}` : ""}</div></td>
+              <td><b>{a.name}</b> {!a.active && <span className="badge">inactive</span>}{a.in_production && <span className="badge closed">in production</span>}<div className="small muted">{a.slug}{a.url ? ` · ${a.url}` : ""}</div></td>
               <td className="small">{a.repo}</td><td>{a.version || ""}</td><td className="small">{when(a.last_seen_at)}</td>
               <td>{a.ask_enabled ? "On" : "Off"}</td>
               <td style={{ whiteSpace: "nowrap" }}>

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from .config import get_settings
 from .db import SessionLocal
 from .models import App
-from .routers import admin, auth, public
+from .routers import admin, auth, checklist, public
 from .security import origin_allowed
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -61,6 +61,7 @@ async def guard(request: Request, call_next):
 app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(checklist.router)
 
 
 @app.get("/health")

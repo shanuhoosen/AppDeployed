@@ -17,7 +17,7 @@ own repo and only knows two things: the hub's address and its own secret.
 | Folder | What it is |
 |---|---|
 | `hub/api` | The feedback API and its database: app registry, items (feedback, bugs, unanswered Asks), token usage, settings, dashboard users. |
-| `hub/dashboard` | The dashboard: Overview of every app, Items, Apps (registry), Users, Settings, How it works (clickable map), Help. |
+| `hub/dashboard` | The dashboard: Overview of every app, Items, Apps (registry), Checklist (every production app against every deployment guideline), Users, Settings, How it works (clickable map), Help. |
 | `hub/deploy/vm` | Install on the apps VM, the same way as Partner Network (user-level systemd, Caddy, SQL Server). |
 | `widget` | The Ask / Feedback panel every app embeds, plus token-signing helpers for Python and Node. |
 
@@ -55,6 +55,9 @@ An app's backend can also log items itself: `POST /v1/apps/{slug}/items` with `X
 | 14 | Forgot password | Emailed link, 30 minutes, signs out other sessions. |
 | 15 | Non-root, minimal ports | Both services run as the normal user (systemd `--user`, `NoNewPrivileges`) on 127.0.0.1 only. Only Caddy (80/443) faces the internet. |
 | 16 | Tests in CI | `.github/workflows/ci.yml`: API (pytest + ruff), dashboard (typecheck, tests, build), widget (tests incl. cross-language token check). |
+
+The guidelines themselves are in the database (loaded once from `hub/api/scripts/guidelines.py`) and grow from the
+dashboard's Checklist screen, where each production app is ticked off against them.
 
 Still to do from the checklist for this app itself: run the UI through the webagency project (2), run the
 cyber-security service (6), and the apps-store question (8).

@@ -53,7 +53,7 @@ export const LEVELS: Record<string, Level> = {
       { id: "overview", title: "Overview", text: "Every app, whether it is live, open items and tokens used.", href: "/" },
       { id: "list", title: "Items", text: "Filter by app, type and status, or search by person.", href: "/items?status=open" },
       { id: "detail", title: "Item", text: "Read it, reply, move it along, close it.", drill: "close" },
-      { id: "users", title: "Users", text: "Admins add the people who work on the dashboard.", href: "/users" },
+      { id: "checklist", title: "Checklist", text: "Every app in production against every deployment guideline.", href: "/checklist" },
     ],
   },
   close: {

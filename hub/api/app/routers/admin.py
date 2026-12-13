@@ -14,6 +14,7 @@ from ..models import App, Item, TokenUsage, User, utcnow
 from ..schemas import AppIn, AppUpdate, ItemUpdate, Kind, SettingsIn, UserIn, UserUpdate
 from ..security import CurrentUser, admin_user, current_user
 from .auth import EMAIL_SHAPE, find_user, send_reset
+from .checklist import summary
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 OPEN = ("new", "in_progress", "planned")
@@ -27,7 +28,8 @@ def app_out(a: App, secret: bool = False) -> dict:
     out = {"id": a.id, "slug": a.slug, "name": a.name, "url": a.url, "repo": a.repo, "owner": a.owner,
            "version": a.version, "allowed_origins": a.allowed_origins, "help_guide": a.help_guide,
            "suggested_questions": a.suggested_questions, "map_url": a.map_url, "ask_enabled": a.ask_enabled,
-           "active": a.active, "last_seen_at": a.last_seen_at, "created_at": a.created_at}
+           "active": a.active, "in_production": a.in_production,
+           "production_at": a.production_at, "last_seen_at": a.last_seen_at, "created_at": a.created_at}
     if secret:
         out["signing_secret"] = a.signing_secret
     return out
@@ -56,11 +58,13 @@ def overview(cu: CurrentUser = Depends(current_user), db: Session = Depends(get_
         .where(TokenUsage.created_at >= month).group_by(TokenUsage.app_id))}
     markup = settings_store.get(db, "token_markup")
     live_after = utcnow() - timedelta(minutes=30)
+    checks = summary(db, list(apps))
     rows = []
     for a in apps:
         c = counts.get(a.id, {})
         rows.append({"id": a.id, "slug": a.slug, "name": a.name, "url": a.url, "version": a.version, "active": a.active,
-                     "last_seen_at": a.last_seen_at, "live": bool(a.last_seen_at and a.last_seen_at >= live_after),
+                     "in_production": a.in_production, "checklist": checks[a.id], "last_seen_at": a.last_seen_at,
+                     "live": bool(a.last_seen_at and a.last_seen_at >= live_after),
                      "open": sum(c.get(s, 0) for s in OPEN), "closed": c.get("closed", 0),
                      "by_status": c, "unanswered_asks": unanswered.get(a.id, 0),
                      "tokens_30d": tokens.get(a.id, 0), "billable_tokens_30d": int(tokens.get(a.id, 0) * markup)})
@@ -160,7 +164,12 @@ def update_app(app_id: int, body: AppUpdate, cu: CurrentUser = Depends(admin_use
     a = db.get(App, app_id)
     if not a:
         raise HTTPException(404, "App not found.")
-    for k, v in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("in_production") and not a.in_production:
+        a.production_at = utcnow()
+    elif changes.get("in_production") is False:
+        a.production_at = None
+    for k, v in changes.items():
         setattr(a, k, v)
     db.commit()
     return app_out(a)

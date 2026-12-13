@@ -20,10 +20,23 @@ CREATE TABLE apps (
 	map_url VARCHAR(300) NULL, 
 	ask_enabled BIT NOT NULL, 
 	active BIT NOT NULL, 
+	in_production BIT NOT NULL, 
+	production_at DATETIME NULL, 
 	last_seen_at DATETIME NULL, 
 	created_at DATETIME NOT NULL, 
 	PRIMARY KEY (id), 
 	UNIQUE (slug)
+);
+GO
+
+CREATE TABLE checklist_items (
+	id INTEGER NOT NULL IDENTITY, 
+	number INTEGER NOT NULL, 
+	title NVARCHAR(200) NOT NULL, 
+	description NVARCHAR(max) NOT NULL, 
+	active BIT NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (id)
 );
 GO
 
@@ -46,6 +59,22 @@ CREATE TABLE users (
 	created_at DATETIME NOT NULL, 
 	PRIMARY KEY (id), 
 	UNIQUE (email)
+);
+GO
+
+CREATE TABLE app_checks (
+	id INTEGER NOT NULL IDENTITY, 
+	app_id INTEGER NOT NULL, 
+	item_id INTEGER NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	note NVARCHAR(max) NULL, 
+	checked_by INTEGER NULL, 
+	checked_at DATETIME NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_app_checks_app_item UNIQUE (app_id, item_id), 
+	FOREIGN KEY(app_id) REFERENCES apps (id), 
+	FOREIGN KEY(item_id) REFERENCES checklist_items (id), 
+	FOREIGN KEY(checked_by) REFERENCES users (id)
 );
 GO
 

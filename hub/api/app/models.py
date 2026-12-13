@@ -1,7 +1,7 @@
 """Tables. One database holds every app's feedback; each row names its app and the person who raised it."""
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Unicode
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Unicode, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -14,6 +14,7 @@ def utcnow() -> datetime:
 ITEM_KINDS = ("bug", "broken", "slow", "confusing", "idea", "feedback", "unanswered_ask")
 ITEM_STATUSES = ("new", "in_progress", "planned", "closed")
 ROLES = ("admin", "staff")
+CHECK_STATUSES = ("pending", "pass", "fail", "na")
 
 
 class User(Base):
@@ -63,6 +64,8 @@ class App(Base):
     map_url: Mapped[str | None] = mapped_column(String(300), nullable=True)  # the app's "How it works (map)" page
     ask_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    in_production: Mapped[bool] = mapped_column(Boolean, default=False)
+    production_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
@@ -108,3 +111,28 @@ class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(60), primary_key=True)
     value: Mapped[str] = mapped_column(Unicode())
+
+
+class ChecklistItem(Base):
+    """One deployment guideline every app is checked against before production. The list grows from the dashboard."""
+    __tablename__ = "checklist_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    number: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(Unicode(200))
+    description: Mapped[str] = mapped_column(Unicode(), default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AppCheck(Base):
+    """Where one app stands on one guideline, who checked it and when."""
+    __tablename__ = "app_checks"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    app_id: Mapped[int] = mapped_column(ForeignKey("apps.id"))
+    item_id: Mapped[int] = mapped_column(ForeignKey("checklist_items.id"))
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    note: Mapped[str | None] = mapped_column(Unicode(), nullable=True)
+    checked_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (UniqueConstraint("app_id", "item_id", name="uq_app_checks_app_item"),)

@@ -34,7 +34,7 @@ export type Item = {
 export type AppRow = {
   id: number; slug: string; name: string; url: string | null; repo: string | null; owner: string | null;
   version: string | null; allowed_origins: string; help_guide: string; suggested_questions: string;
-  map_url: string | null; ask_enabled: boolean; active: boolean; last_seen_at: string | null; signing_secret?: string;
+  map_url: string | null; ask_enabled: boolean; active: boolean; in_production: boolean; production_at: string | null; last_seen_at: string | null; signing_secret?: string;
 };
 
 export const KIND_LABELS: Record<string, string> = {

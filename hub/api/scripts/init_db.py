@@ -13,9 +13,10 @@ from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.db import Base, SessionLocal, engine
-from app.models import App, User
+from app.models import App, ChecklistItem, User
 from app.routers.auth import HUB_APP_SLUG
 from app.security import hash_password
+from scripts.guidelines import GUIDELINES
 
 HUB_GUIDE = (Path(__file__).resolve().parent.parent.parent / "HELP.md")
 
@@ -37,6 +38,11 @@ def main() -> int:
         elif guide and hub.help_guide != guide:
             hub.help_guide = guide
             print("Updated the dashboard's help guide from HELP.md.")
+
+        if db.scalar(select(func.count()).select_from(ChecklistItem)) == 0:
+            for n, (title, text) in enumerate(GUIDELINES, start=1):
+                db.add(ChecklistItem(number=n, title=title, description=text))
+            print(f"Loaded the {len(GUIDELINES)} deployment guidelines into the checklist.")
 
         if s.admin_email:
             pw_file = Path(s.admin_password_file).expanduser()
