@@ -110,3 +110,28 @@ def test_scan_respects_time_budget(monkeypatch):
     assert monitor.top_processes() == []
     monitor.scan_processes(budget=5)
     assert len(monitor._proc_rows) == 10
+
+
+def test_known_processes_are_reread_first_and_nameless_skipped(monkeypatch):
+    import psutil
+    procs = {i: _FakeProc(i) for i in range(1, 6)}
+    nameless = _FakeProc(6)
+    nameless.name = lambda: ""
+    procs[6] = nameless
+    order = []
+
+    def make(pid):
+        return procs[pid]
+
+    for p in procs.values():
+        orig = p.cpu_percent
+        p.cpu_percent = (lambda o, pid: (lambda _: (order.append(pid), o(None))[1]))(orig, p.pid)
+    monkeypatch.setattr(monitor, "_procs", {})
+    monkeypatch.setattr(monitor, "_proc_rows", {5: {"pid": 5, "name": "busy", "user": "", "cpu_percent": 90.0, "memory": 1}})
+    monkeypatch.setattr(monitor, "_denied", set())
+    monkeypatch.setattr(monitor, "_cursor", 0)
+    monkeypatch.setattr(psutil, "pids", lambda: list(procs))
+    monkeypatch.setattr(psutil, "Process", make)
+    monitor.scan_processes(budget=5)
+    assert order[0] == 5                                   # the process already listed is refreshed first
+    assert 6 not in monitor._proc_rows and len(monitor._proc_rows) == 5

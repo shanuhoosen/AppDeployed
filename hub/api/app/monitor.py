@@ -71,44 +71,55 @@ _proc_lock = threading.Lock()
 _viewed_at = 0.0
 
 
+SLOW_READ_SECONDS = 0.5      # a new process that takes longer than this to read is skipped from then on
+
+
 def scan_processes(budget: float = PROC_BUDGET_SECONDS) -> None:
-    """Refresh the cached process readings, spending at most about `budget` seconds."""
+    """Refresh the cached process readings, spending at most about `budget` seconds.
+
+    Processes already in the list are re-read first, so their CPU figures stay current; the rest of the time goes to
+    processes not seen yet, carrying on from where the previous scan stopped. The owner is read first: on Windows that
+    fails quickly for system processes the hub may not read, which would otherwise take seconds each."""
     global _cursor
     start = time.monotonic()
     pids = sorted(psutil.pids())
     alive = set(pids)
-    if _cursor >= len(pids):
+    known = [p for p in pids if p in _proc_rows]
+    new = [p for p in pids if p not in _proc_rows and p not in _denied]
+    if _cursor >= len(new):
         _cursor = 0
-    order = pids[_cursor:] + pids[:_cursor]
-    done = 0
+    new_order = new[_cursor:] + new[:_cursor]
+    new_done = 0
     fresh: dict[int, dict] = {}
-    for pid in order:
+    for pid in known + new_order:
         if time.monotonic() - start > budget:
             break
-        done += 1
-        if pid in _denied:
-            continue
+        first = pid not in _proc_rows
+        new_done += first
+        t0 = time.monotonic()
         try:
             proc = _procs.get(pid) or _procs.setdefault(pid, psutil.Process(pid))
             with proc.oneshot():
+                user = proc.username()
+                name = proc.name()
                 cpu = proc.cpu_percent(None)   # since the previous reading; 0 the first time a process is seen
                 mem = proc.memory_info().rss
-                name = proc.name()
-                try:
-                    user = proc.username()
-                except (psutil.AccessDenied, KeyError, OSError):
-                    user = ""
-        except psutil.AccessDenied:
+        except (psutil.AccessDenied, KeyError):
             _denied.add(pid)
             continue
         except (psutil.NoSuchProcess, psutil.ZombieProcess, OSError):
             continue
-        fresh[pid] = {"pid": pid, "name": (name or "?")[:60], "user": (user or "").split("\\")[-1][:30],
+        if first and time.monotonic() - t0 > SLOW_READ_SECONDS:
+            _denied.add(pid)       # e.g. a Windows process read the slow way; not worth seconds of every scan
+            continue
+        if not name:
+            continue
+        fresh[pid] = {"pid": pid, "name": name[:60], "user": (user or "").split("\\")[-1][:30],
                       "cpu_percent": round(cpu, 1), "memory": mem}
-    _cursor = (_cursor + done) % max(1, len(pids))
+    _cursor = (_cursor + new_done) % max(1, len(new))
     with _proc_lock:
         _proc_rows.update(fresh)
-        for gone in [p for p in _proc_rows if p not in alive]:
+        for gone in [p for p in _proc_rows if p not in alive or p in _denied]:
             _proc_rows.pop(gone, None)
     for gone in [p for p in _procs if p not in alive]:
         _procs.pop(gone, None)
