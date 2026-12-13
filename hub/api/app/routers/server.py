@@ -1,5 +1,5 @@
 """The dashboard's Server screen: live hardware numbers, a week of history and the busiest processes. Admins only."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -26,6 +26,18 @@ def now(cu: CurrentUser = Depends(admin_user), db: Session = Depends(get_db)):
                       "memory": level(snap["memory"]["percent"], warn, crit),
                       "disk": level(monitor.main_disk_percent(snap["disks"]), warn, crit)}
     return snap
+
+
+@router.get("/live")
+def live(since: datetime | None = None, cu: CurrentUser = Depends(admin_user), db: Session = Depends(get_db)):
+    """Readings every couple of seconds for the last few minutes; pass `since` to get only newer ones."""
+    if since is not None and since.tzinfo is not None:
+        since = since.astimezone(timezone.utc).replace(tzinfo=None)
+    rows = monitor.live_since(since)
+    warn, crit = settings_store.get(db, "monitor_warn_percent"), settings_store.get(db, "monitor_critical_percent")
+    last = rows[-1] if rows else None
+    levels = ({k: level(last[k], warn, crit) for k in ("cpu", "memory", "disk")} if last else None)
+    return {"interval_seconds": monitor.LIVE_SECONDS, "samples": rows, "levels": levels}
 
 
 @router.get("/history")

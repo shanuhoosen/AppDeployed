@@ -135,3 +135,24 @@ def test_known_processes_are_reread_first_and_nameless_skipped(monkeypatch):
     monitor.scan_processes(budget=5)
     assert order[0] == 5                                   # the process already listed is refreshed first
     assert 6 not in monitor._proc_rows and len(monitor._proc_rows) == 5
+
+
+def test_live_readings(monkeypatch, logged_in):
+    from datetime import timedelta as td
+    monkeypatch.setattr(monitor, "_live", __import__("collections").deque(maxlen=monitor.LIVE_POINTS))
+    r = monitor.live_reading()
+    assert {"t", "cpu", "memory", "disk", "net_in", "net_out"} <= set(r) and 0 <= r["memory"] <= 100
+    base = utcnow()
+    for i in range(3):
+        monitor._live.append({"t": base + td(seconds=2 * i), "cpu": 50.0 + i, "memory": 85.0, "disk": 95.0, "net_in": 1.0, "net_out": 2.0})
+    d = logged_in.get("/api/server/live").json()
+    assert len(d["samples"]) == 3 and d["interval_seconds"] == monitor.LIVE_SECONDS
+    assert d["levels"] == {"cpu": "good", "memory": "warning", "disk": "critical"}
+    since = d["samples"][0]["t"]
+    assert [s["cpu"] for s in logged_in.get("/api/server/live", params={"since": since}).json()["samples"]] == [51.0, 52.0]
+
+
+def test_live_is_empty_and_quick_before_any_reading(monkeypatch, logged_in):
+    monkeypatch.setattr(monitor, "_live", __import__("collections").deque(maxlen=monitor.LIVE_POINTS))
+    d = logged_in.get("/api/server/live").json()
+    assert d["samples"] == [] and d["levels"] is None

@@ -62,6 +62,7 @@ label { display: block; color: var(--label); font-size: 13px; font-weight: 500; 
 button { font: inherit; cursor: pointer; }
 .btn { background: var(--accent); color: var(--on-accent); border: 1px solid transparent; border-radius: 8px; height: 38px; padding: 0 16px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 .btn.secondary { background: var(--chip); color: var(--text); border-color: var(--line); }
+.btn:hover:not(:disabled) { background: #115e59; color: var(--on-accent); } .btn.secondary:hover:not(:disabled) { background: var(--hover); color: var(--text); border-color: var(--line-strong); }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 16px; } .btn:disabled { opacity: .5; cursor: default; }
 .link { background: none; border: 0; color: var(--link); padding: 0; }
 .err { color: var(--bad); } .ok { color: var(--good); }
@@ -123,3 +124,7 @@ table { display: table; }
   .cards, .charts { grid-template-columns: 1fr; }
   .filters > *, .filters form, .filters input, .filters select { width: 100%; }
 }
+.checklist.single { width: 100%; }
+.checklist.single .cell { text-align: left; white-space: nowrap; }
+.checklist.single .cell .sym { margin-right: 4px; }
+.checklist.single tr.clickable { cursor: pointer; } .checklist.single tr.clickable:hover td { background: var(--hover); }

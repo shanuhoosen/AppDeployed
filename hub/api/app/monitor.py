@@ -7,6 +7,7 @@ import os
 import platform
 import threading
 import time
+from collections import deque
 from datetime import datetime, timedelta, timezone
 
 import psutil
@@ -146,6 +147,58 @@ def _proc_loop(stop: threading.Event) -> None:
             log.warning("Process scan failed: %s", type(e).__name__)
 
 
+# Live readings for the Server screen: a reading every couple of seconds into a short rolling buffer, taken by its
+# own thread and only while someone has the screen open. Requests just read the buffer, so they stay instant.
+LIVE_SECONDS = 2
+LIVE_POINTS = 150            # five minutes at one reading every two seconds
+_live: deque = deque(maxlen=LIVE_POINTS)
+_live_lock = threading.Lock()
+_main_mount: tuple[float, str | None] = (0.0, None)
+
+
+def _main_disk_mount() -> str | None:
+    """The main disk's mount point, looked up once a minute (listing partitions can be slow on Windows)."""
+    global _main_mount
+    if time.monotonic() - _main_mount[0] > 60 or _main_mount[1] is None:
+        ds = disks()
+        root = next((d for d in ds if d["mount"] in ("/", "C:\\")), None) or (max(ds, key=lambda d: d["total"]) if ds else None)
+        _main_mount = (time.monotonic(), root["mount"] if root else None)
+    return _main_mount[1]
+
+
+def live_reading() -> dict:
+    mount = _main_disk_mount()
+    try:
+        disk = psutil.disk_usage(mount).percent if mount else 0.0
+    except OSError:
+        disk = 0.0
+    net_in, net_out = _net_rates()
+    return {"t": utcnow(), "cpu": psutil.cpu_percent(None), "memory": psutil.virtual_memory().percent,
+            "disk": disk, "net_in": round(net_in, 1), "net_out": round(net_out, 1)}
+
+
+def live_since(since: datetime | None = None) -> list[dict]:
+    """Readings newer than `since` (all of the buffer when it is None). Never measures anything itself."""
+    global _viewed_at
+    _viewed_at = time.monotonic()
+    with _live_lock:
+        rows = list(_live)
+    return [r for r in rows if since is None or r["t"] > since]
+
+
+def _live_loop(stop: threading.Event) -> None:
+    psutil.cpu_percent(None)   # prime this thread's CPU baseline
+    while not stop.wait(LIVE_SECONDS):
+        if time.monotonic() - _viewed_at > PROC_IDLE_SECONDS:
+            continue
+        try:
+            r = live_reading()
+            with _live_lock:
+                _live.append(r)
+        except Exception as e:  # noqa: BLE001  (a failed reading must never stop the API)
+            log.warning("Live reading failed: %s", type(e).__name__)
+
+
 def load_1m() -> float | None:
     try:
         return round(os.getloadavg()[0], 2)
@@ -202,6 +255,7 @@ def start() -> None:
     if interval > 0:
         threading.Thread(target=_loop, args=(interval, _stop), name="server-monitor", daemon=True).start()
         threading.Thread(target=_proc_loop, args=(_stop,), name="process-scan", daemon=True).start()
+        threading.Thread(target=_live_loop, args=(_stop,), name="server-live", daemon=True).start()
 
 
 def stop() -> None:

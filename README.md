@@ -57,6 +57,9 @@ An app's backend can also log items itself: `POST /v1/apps/{slug}/items` with `X
 | 13 | Email check at login → "invalid username" | Checked when the email field loses focus and again on submit. |
 | 14 | Forgot password | Emailed link, 30 minutes, signs out other sessions. |
 | 15 | Non-root, minimal ports | Both services run as the normal user (systemd `--user`, `NoNewPrivileges`) on 127.0.0.1 only. Only Caddy (80/443) faces the internet. |
+| 17 | Light/dark switch | Sun/moon switch on every dashboard page; the widget's `[data-changecubed-theme-switch]` gives apps the same one. |
+| 18 | Favicon | `hub/dashboard/src/app/icon.svg`. |
+| 19, 20 | QA: alignment; readable hover states | Checked with Playwright at desktop and phone widths. `qa/hover-contrast.js` hovers every link, button and clickable row on the pages you give it, in light and dark, and fails on any hover text below WCAG AA contrast. It works on any app: `node qa/hover-contrast.js https://app.example/ ...`. |
 | 16 | Tests in CI | `.github/workflows/ci.yml`: API (pytest + ruff), dashboard (typecheck, tests, build), widget (tests incl. cross-language token check). |
 
 The guidelines themselves are in the database (loaded once from `hub/api/scripts/guidelines.py`) and grow from the

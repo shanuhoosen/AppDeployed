@@ -10,14 +10,15 @@ type Row = Record<string, number | string>;
 
 const W = 640, H = 200, L = 66, R = 12, T = 12, B = 26;
 
-function timeLabel(iso: string, long: boolean) {
+function timeLabel(iso: string, long: boolean, seconds = false) {
   const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
+  if (seconds) return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   return long ? d.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })
     : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function LineChart({ title, rows, series, max, format, longTime }: {
-  title: string; rows: Row[]; series: Series[]; max?: number; format: (v: number) => string; longTime?: boolean;
+export default function LineChart({ title, rows, series, max, format, longTime, seconds }: {
+  title: string; rows: Row[]; series: Series[]; max?: number; format: (v: number) => string; longTime?: boolean; seconds?: boolean;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -43,7 +44,7 @@ export default function LineChart({ title, rows, series, max, format, longTime }
           <span className="legend">{series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}</span>
         )}
       </figcaption>
-      {!rows.length ? <p className="muted small">No readings yet. The first arrives a minute after the API starts.</p> : (
+      {!rows.length ? <p className="muted small">{seconds ? "Waiting for the first live reading…" : "No readings yet. The first arrives a minute after the API starts."}</p> : (
         <div style={{ position: "relative" }}>
           <svg ref={ref} viewBox={`0 0 ${W} ${H}`} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label={title}>
             {ticks.map((t, i) => (
@@ -52,8 +53,8 @@ export default function LineChart({ title, rows, series, max, format, longTime }
                 <text x={L - 6} y={y(t) + 4} textAnchor="end" className="axis">{format(t)}</text>
               </g>
             ))}
-            <text x={L} y={H - 6} className="axis">{timeLabel(String(rows[0].t), !!longTime)}</text>
-            <text x={W - R} y={H - 6} textAnchor="end" className="axis">{timeLabel(String(rows[rows.length - 1].t), !!longTime)}</text>
+            <text x={L} y={H - 6} className="axis">{timeLabel(String(rows[0].t), !!longTime, seconds)}</text>
+            <text x={W - R} y={H - 6} textAnchor="end" className="axis">{timeLabel(String(rows[rows.length - 1].t), !!longTime, seconds)}</text>
             {series.map((s) => (
               <polyline key={s.key} fill="none" style={{ stroke: s.color }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
                 points={rows.map((r, i) => `${x(i)},${y(Number(r[s.key]) || 0)}`).join(" ")} />
@@ -67,7 +68,7 @@ export default function LineChart({ title, rows, series, max, format, longTime }
           </svg>
           {h && hover !== null && (
             <div className="tip" style={{ left: `${(x(hover) / W) * 100}%` }}>
-              <div className="small muted">{timeLabel(String(h.t), true)}</div>
+              <div className="small muted">{timeLabel(String(h.t), true, seconds)}</div>
               {series.map((s) => <div key={s.key}><i style={{ background: s.color }} />{s.label}: <b>{format(Number(h[s.key]) || 0)}</b></div>)}
             </div>
           )}
@@ -79,7 +80,7 @@ export default function LineChart({ title, rows, series, max, format, longTime }
           <table>
             <thead><tr><th>Time</th>{series.map((s) => <th key={s.key}>{s.label}</th>)}</tr></thead>
             <tbody>{rows.slice(-48).reverse().map((r, i) => (
-              <tr key={i}><td>{timeLabel(String(r.t), true)}</td>{series.map((s) => <td key={s.key}>{format(Number(r[s.key]) || 0)}</td>)}</tr>
+              <tr key={i}><td>{timeLabel(String(r.t), true, seconds)}</td>{series.map((s) => <td key={s.key}>{format(Number(r[s.key]) || 0)}</td>)}</tr>
             ))}</tbody>
           </table>
         </details>

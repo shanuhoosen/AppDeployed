@@ -63,11 +63,11 @@ def test_init_db_loads_the_guidelines_once_and_adds_new_ones(db):
         f.write("a long admin password from the file\n")
     init_db.main()
     init_db.main()
-    assert db.query(ChecklistItem).count() == len(GUIDELINES) == 19
+    assert db.query(ChecklistItem).count() == len(GUIDELINES) == 20
     last = db.query(ChecklistItem).filter_by(title="Light and dark mode").one()
     db.delete(last)
     db.commit()
-    db.add(ChecklistItem(number=19, title="Something Shanu added", description=""))
+    db.add(ChecklistItem(number=20, title="Something Shanu added", description=""))
     db.commit()
     init_db.main()                                   # an install from before guideline 17 gets it as number 18
-    assert db.query(ChecklistItem).filter_by(title="Light and dark mode").one().number == 20
+    assert db.query(ChecklistItem).filter_by(title="Light and dark mode").one().number == 21

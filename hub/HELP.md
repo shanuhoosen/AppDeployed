@@ -17,9 +17,9 @@ The **How it works** screen shows this as a clickable map. Click a step to see m
 - **Overview**: every app, whether it is live (it checked in during the last 30 minutes), its open, unanswered and closed items, and the AI tokens it used in the last 30 days.
 - **Items**: every item from every app. Filter by app, status and type, or search by message or person. Click a row to open it.
 - **Apps**: the app registry. Admins add apps, edit each app's help guide and suggested questions, mark apps as **In production**, and make new secrets.
-- **Checklist**: every app in production against every deployment guideline, with who checked it, when, and a note.
+- **Checklist**: pick an app from the dropdown to see it against every deployment guideline, or see all apps side by side, with who checked each one, when, and a note.
 - **Users**: admins add the people who work on the dashboard.
-- **Server** (admins only): the server's CPU, memory, disk and network now and over the last hour, day or week, its disks and its busiest processes. Warning and critical levels are set in **Settings**.
+- **Server** (admins only): the server's CPU, memory, disk and network live (updated every 2 seconds) and over the last hour, day or week, its disks and its busiest processes. Warning and critical levels are set in **Settings**.
 - **Settings**: token markup and Ask limits.
 - **Help**: this page.
 
@@ -50,11 +50,11 @@ You can also set an item to **In progress** or **Planned** with **Save**. The pe
 ## How do I use the deployment checklist?
 
 1. On **Apps**, edit the app and tick **In production** when it goes live. It then appears on **Checklist**.
-2. On **Checklist**, click a cell to record the result for that app and guideline: **Passed**, **Failed**, **Not applicable** or **Not checked**, with a note on what was checked or what is missing.
+2. On **Checklist**, pick the app from the **App** dropdown (or leave it on **All apps** to compare them side by side). Click a guideline to record the result for that app and guideline: **Passed**, **Failed**, **Not applicable** or **Not checked**, with a note on what was checked or what is missing.
 3. Each app's column shows how many guidelines it has passed. Not applicable ones are left out of the count. The Overview shows the same count on each app's card.
 4. To add a guideline, use **Add a guideline** at the bottom of the Checklist screen (admins only). It appears for every app as **Not checked**.
 
-Tick **Also show apps not yet in production** to check an app before it goes live.
+Every app is in the dropdown, live or not, so you can check an app before it goes live. On **All apps**, tick **Also show apps not yet in production** to include them in the side-by-side view. Each app card on the Overview links straight to that app's checklist.
 
 ## Tokens and billing
 

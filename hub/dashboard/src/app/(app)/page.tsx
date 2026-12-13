@@ -40,7 +40,7 @@ export default function OverviewPage() {
               Tokens (30 days): {fmt(a.tokens_30d)} used · {fmt(a.billable_tokens_30d)} billable at {data.token_markup}×
             </div>
             <div className="small" style={{ marginTop: 4 }}>
-              <Link href="/checklist?all=1">Checklist</Link>: <span className={`progress ${a.checklist.complete ? "done" : a.checklist.failed ? "bad" : ""}`}>{a.checklist.passed}/{a.checklist.total} passed{a.checklist.failed ? `, ${a.checklist.failed} failed` : ""}</span>
+              <Link href={`/checklist?app=${a.slug}`}>Checklist</Link>: <span className={`progress ${a.checklist.complete ? "done" : a.checklist.failed ? "bad" : ""}`}>{a.checklist.passed}/{a.checklist.total} passed{a.checklist.failed ? `, ${a.checklist.failed} failed` : ""}</span>
             </div>
             {a.url && <div className="small"><a href={a.url} target="_blank" rel="noreferrer">{a.url}</a></div>}
           </div>
