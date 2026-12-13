@@ -44,7 +44,8 @@ You can also set an item to **In progress** or **Planned** with **Save**. The pe
 1. Register the app (see above) and put its secret in the app's `.env` as `FEEDBACK_SECRET`.
 2. Add an endpoint to the app's backend, `/api/feedback-token`, that returns a signed token for the signed-in person. The signing code for Python and Node is in the **Appdeployed** repo, under `widget/server/`.
 3. Add the script tag shown on the **Apps** screen to the app's pages.
-4. Optionally, call the heartbeat from the app's backend on start-up and every few minutes, so the Overview shows it as live with its version.
+4. For the standard Changecubed footer, add `<div data-changecubed-footer></div>` where it should appear. Its copyright line, email and links are edited in **Settings** and change in every app at once.
+5. Optionally, call the heartbeat from the app's backend on start-up and every few minutes, so the Overview shows it as live with its version.
 
 ## How do I use the deployment checklist?
 

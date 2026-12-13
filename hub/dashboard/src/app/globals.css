@@ -10,7 +10,9 @@ h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 24px 0 10
 .top nav a { color: var(--text); padding: 6px 10px; border-radius: 6px; } .top nav a.active, .top nav a:hover { background: #273043; text-decoration: none; }
 .who { color: var(--muted); }
 .main { flex: 1; padding: 24px; max-width: 1280px; width: 100%; margin: 0 auto; }
-.footer { text-align: center; color: var(--muted); padding: 16px; border-top: 1px solid var(--line); font-size: 13px; }
+.footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; color: #a1a1aa; padding: 16px 24px; border-top: 1px solid #27272a; background: #0b0b0d; font-size: 13px; }
+.footer .foot-brand { display: flex; align-items: center; gap: 10px; } .footer img { height: 28px; width: auto; }
+.footer nav { display: flex; flex-wrap: wrap; gap: 16px; } .footer nav a { color: #e4e4e7; }
 .muted { color: var(--muted); } .small { font-size: 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }

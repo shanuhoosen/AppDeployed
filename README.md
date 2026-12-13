@@ -32,6 +32,9 @@ own repo and only knows two things: the hub's address and its own secret.
    <script src="https://feedback.changecubed.co.za/widget.js" data-app="partner-network"
            data-hub="https://feedback.changecubed.co.za" data-token-url="/api/feedback-token" defer></script>
    ```
+   For the standard Changecubed footer (logo, © Change³ line, info@changecubed.co.za, website and apps store links),
+   add `<div data-changecubed-footer></div>` where the footer goes, or `data-footer="auto"` on the script tag to put
+   it at the end of the page. Its text and links come from the hub's Settings, so changing them updates every app.
 4. Optional but recommended: call `heartbeat()` from `feedback_token.py` (or POST `/v1/apps/{slug}/heartbeat` with
    header `X-App-Secret`) on start-up and every few minutes, so the Overview shows the app as live with its version.
 
@@ -50,7 +53,7 @@ An app's backend can also log items itself: `POST /v1/apps/{slug}/items` with `X
 | 9 | Help file | `hub/HELP.md`, loaded into the dashboard's Help page and used by its own Ask bot. |
 | 10 | Clickable process map | Dashboard → How it works. Four levels, every branch ends at a screen. |
 | 11 | Own repo | Apps only depend on the hub's URL; this repo holds only the shared pieces. |
-| 12 | Changecubed footer | On every dashboard page and every email: info@changecubed.co.za. |
+| 12 | Changecubed footer | Logo, "© 2026 Change³. All rights reserved.", info@changecubed.co.za, links to the website and apps store. One footer for every app, drawn by the shared widget from the hub's Settings; also on every dashboard page and email. |
 | 13 | Email check at login → "invalid username" | Checked when the email field loses focus and again on submit. |
 | 14 | Forgot password | Emailed link, 30 minutes, signs out other sessions. |
 | 15 | Non-root, minimal ports | Both services run as the normal user (systemd `--user`, `NoNewPrivileges`) on 127.0.0.1 only. Only Caddy (80/443) faces the internet. |

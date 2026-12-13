@@ -13,6 +13,10 @@ DEFAULTS: dict[str, tuple[str, type, str]] = {
     "monitor_warn_percent": ("80", float, "Server monitor: warning above this % (CPU, memory, disk)"),
     "monitor_critical_percent": ("90", float, "Server monitor: critical above this %"),
     "monitor_keep_days": ("7", int, "Server monitor: days of history to keep"),
+    "footer_copyright": ("© {year} Change³. All rights reserved.", str, "Footer: copyright line ({year} becomes this year)"),
+    "footer_email": ("info@changecubed.co.za", str, "Footer: contact email"),
+    "footer_site_url": ("https://www.changecubed.co.za", str, "Footer: Changecubed website"),
+    "footer_store_url": ("https://apps.changecubed.co.za", str, "Footer: Changecubed apps store"),
     "close_email_subject": ("Update on your feedback for {app}", str, "Subject of the email sent when an item is closed"),
 }
 

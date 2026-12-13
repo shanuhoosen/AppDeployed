@@ -112,3 +112,17 @@ def test_token_format_matches_widget_signer():
     with patch("app.security.time.time", return_value=4102444800 - 60):
         u = verify_user_token(a, f"v1.{payload}.{sig}")
     assert (u.email, u.name) == ("a@b.co", "A")
+
+
+def test_brand_footer_is_public_and_editable(client, logged_in):
+    import datetime
+    b = client.get("/v1/brand", headers={"Origin": "https://any-app.example"})
+    assert b.headers["access-control-allow-origin"] == "*"
+    d = b.json()
+    assert d["copyright"] == f"© {datetime.datetime.now().year} Change³. All rights reserved."
+    assert (d["email"], d["site_url"], d["store_url"]) == ("info@changecubed.co.za", "https://www.changecubed.co.za",
+                                                          "https://apps.changecubed.co.za")
+    assert client.get("/brand/logo-on-dark.svg").headers["content-type"] == "image/svg+xml"
+    assert client.get("/brand/..%2Fapp%2Fconfig.py").status_code == 404
+    logged_in.put("/api/settings", json={"values": {"footer_store_url": "https://store.changecubed.co.za"}})
+    assert client.get("/v1/brand").json()["store_url"] == "https://store.changecubed.co.za"

@@ -117,3 +117,29 @@ describe("widget", () => {
     expect(w.root.querySelector(".chip").textContent).toBe("<img src=x onerror=alert(1)>");
   });
 });
+
+describe("footer", () => {
+  const { footer } = require("../src/changecubed-widget.js");
+
+  it("draws the standard footer from the hub's brand settings", async () => {
+    const fetch = vi.fn(() => res(200, { copyright: "© 2026 Change³. All rights reserved.", email: "info@changecubed.co.za",
+      site_url: "https://www.changecubed.co.za", store_url: "https://apps.changecubed.co.za", logo_url: "https://hub.test/brand/logo-on-dark.svg" }));
+    const host = document.createElement("div");
+    await footer(host, { hub: "https://hub.test", fetch });
+    const root = host.shadowRoot;
+    expect(root.textContent).toContain("© 2026 Change³. All rights reserved.");
+    const links = [...root.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(links).toEqual([["info@changecubed.co.za", "mailto:info@changecubed.co.za"],
+      ["changecubed.co.za", "https://www.changecubed.co.za"], ["Apps store", "https://apps.changecubed.co.za"]]);
+    expect(root.querySelector("img").getAttribute("src")).toBe("https://hub.test/brand/logo-on-dark.svg");
+  });
+
+  it("falls back to the defaults and refuses unsafe links", async () => {
+    const host = document.createElement("div");
+    await footer(host, { hub: "https://hub.test", fetch: () => res(200, { store_url: "javascript:alert(1)" }) });
+    expect(host.shadowRoot.querySelectorAll("a")[2].getAttribute("href")).toBe("https://apps.changecubed.co.za");
+    const offline = document.createElement("div");
+    await footer(offline, { hub: "https://hub.test", fetch: () => Promise.reject(new Error("down")) });
+    expect(offline.shadowRoot.textContent).toContain("info@changecubed.co.za");
+  });
+});

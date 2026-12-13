@@ -81,6 +81,33 @@ def health():
     return {"ok": True}
 
 
+BRAND_DIR = Path(__file__).resolve().parent.parent / "brand"
+
+
+@app.get("/v1/brand")
+def brand(request: Request):
+    """The standard Changecubed footer every app shows (guideline 12). Public; edited in the dashboard's Settings."""
+    from datetime import datetime
+
+    from . import settings_store
+    with SessionLocal() as db:
+        g = lambda k: settings_store.get(db, k)  # noqa: E731
+        base = str(request.base_url).rstrip("/")
+        return JSONResponse({
+            "copyright": g("footer_copyright").replace("{year}", str(datetime.now().year)),
+            "email": g("footer_email"), "site_url": g("footer_site_url"), "store_url": g("footer_store_url"),
+            "logo_url": f"{base}/brand/logo-on-dark.svg", "logo_light_url": f"{base}/brand/logo-on-light.svg",
+        }, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300"})
+
+
+@app.get("/brand/{name}")
+def brand_file(name: str):
+    if name not in ("logo-on-dark.svg", "logo-on-light.svg"):
+        return Response(status_code=404)
+    return FileResponse(BRAND_DIR / name, media_type="image/svg+xml",
+                        headers={"Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*"})
+
+
 @app.get("/widget.js")
 def widget():
     f = Path(settings.widget_file)

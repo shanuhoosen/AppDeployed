@@ -14,7 +14,7 @@ BLOCK = """feedback.changecubed.co.za {
 		max_size 1MiB
 	}
 	# widget calls from every app, and the widget script itself, go straight to the API
-	@api path /v1/* /widget.js /health
+	@api path /v1/* /widget.js /brand/* /health
 	handle @api {
 		reverse_proxy 127.0.0.1:8040 {
 			header_up X-Forwarded-For {remote_host}

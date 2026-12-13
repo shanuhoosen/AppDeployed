@@ -6,6 +6,10 @@
  *           data-hub="https://feedback.changecubed.co.za"
  *           data-token-url="/api/feedback-token" defer></script>
  *
+ * The standard Changecubed footer (logo, copyright, email, website and apps store links) is drawn into any element
+ * with a data-changecubed-footer attribute, or at the end of the page with data-footer="auto" on the script tag.
+ * Its text and links come from the hub (/v1/brand, edited in the dashboard's Settings).
+ *
  * data-token-url is an endpoint on the app's own backend that returns {"token": "..."} for the signed-in person
  * (see server/ for the signing helpers). Everything the panel shows (suggested questions, map link, answers) comes
  * from the hub, so nothing about the app is hardcoded here.
@@ -293,17 +297,74 @@
     }, function (e) { self.mine.textContent = ""; self.mine.appendChild(el("p", { "class": "err", text: e.message })); });
   };
 
+  // ---- standard footer -----------------------------------------------------------------------------------------
+
+  var FOOTER_DEFAULTS = {
+    copyright: "\u00a9 " + new Date().getFullYear() + " Change\u00b3. All rights reserved.",
+    email: "info@changecubed.co.za", site_url: "https://www.changecubed.co.za",
+    store_url: "https://apps.changecubed.co.za", logo_url: null
+  };
+  var FOOTER_CSS = [
+    ":host{display:block;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px;color:var(--cc-footer-text,#a1a1aa)}",
+    ".bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;",
+    "background:var(--cc-footer-bg,#0b0b0d);border-top:1px solid var(--cc-footer-line,#27272a)}",
+    ".brand{display:flex;align-items:center;gap:10px}.brand img{height:28px;width:auto}",
+    "nav{display:flex;flex-wrap:wrap;gap:16px}a{color:var(--cc-footer-link,#e4e4e7);text-decoration:none}a:hover{text-decoration:underline}",
+    "a:focus-visible{outline:2px solid #5eead4;outline-offset:2px;border-radius:2px}"
+  ].join("");
+
+  function safeUrl(u, fallback) {
+    return /^(https?:|mailto:|\/)/i.test(String(u || "")) ? String(u) : fallback;
+  }
+
+  function drawFooter(host, b) {
+    var root = host.shadowRoot || (host.attachShadow ? host.attachShadow({ mode: "open" }) : host);
+    root.textContent = "";
+    root.appendChild(el("style", { text: FOOTER_CSS }));
+    var logo = b.logo_url ? el("img", { src: safeUrl(b.logo_url, ""), alt: "Change\u00b3", width: "27", height: "28" }) : null;
+    var link = function (href, text) { return el("a", { href: href, target: "_blank", rel: "noopener", text: text }); };
+    root.appendChild(el("footer", { "class": "bar", role: "contentinfo" }, [
+      el("div", { "class": "brand" }, [logo, el("span", { text: b.copyright })]),
+      el("nav", { "aria-label": "Changecubed" }, [
+        el("a", { href: "mailto:" + b.email, text: b.email }),
+        link(safeUrl(b.site_url, FOOTER_DEFAULTS.site_url), "changecubed.co.za"),
+        link(safeUrl(b.store_url, FOOTER_DEFAULTS.store_url), "Apps store")
+      ])
+    ]));
+  }
+
+  function footer(target, opts) {
+    var o = opts || {};
+    var host = target || el("div", { "data-changecubed-footer": "" });
+    if (!target) document.body.appendChild(host);
+    drawFooter(host, FOOTER_DEFAULTS);
+    if (!o.hub) return Promise.resolve(host);
+    var f = o.fetch || global.fetch.bind(global);
+    return f(String(o.hub).replace(/\/+$/, "") + "/v1/brand", { credentials: "omit" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        if (b) drawFooter(host, Object.assign({}, FOOTER_DEFAULTS, b));
+        return host;
+      }, function () { return host; });
+  }
+
   function autoInit() {
     var script = document.currentScript || document.querySelector("script[data-app][data-hub]");
     if (!script || !script.getAttribute("data-app")) return null;
     var w = new Widget({ app: script.getAttribute("data-app"), hub: script.getAttribute("data-hub"),
       tokenUrl: script.getAttribute("data-token-url"), position: script.getAttribute("data-position") });
-    var start = function () { w.mount(); };
+    var hubUrl = script.getAttribute("data-hub");
+    var start = function () {
+      w.mount();
+      var spots = document.querySelectorAll("[data-changecubed-footer]");
+      if (spots.length) Array.prototype.forEach.call(spots, function (n) { footer(n, { hub: hubUrl }); });
+      else if (script.getAttribute("data-footer") === "auto") footer(null, { hub: hubUrl });
+    };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
     return w;
   }
 
-  var api = { Widget: Widget, init: function (opts) { var w = new Widget(opts); w.mount(opts.target); return w; } };
+  var api = { Widget: Widget, footer: footer, init: function (opts) { var w = new Widget(opts); w.mount(opts.target); return w; } };
   global.ChangecubedWidget = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else api.instance = autoInit();
