@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+const { Widget } = require("../src/changecubed-widget.js");
+
+function res(status, body) {
+  return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+}
+
+function hub(routes) {
+  const calls = [];
+  const fetch = vi.fn((url, opts = {}) => {
+    calls.push({ url, opts });
+    const key = (opts.method || "GET") + " " + url.replace("https://hub.test/v1/apps/demo", "");
+    const handler = routes[key];
+    return handler ? handler(opts) : res(404, { detail: "not found" });
+  });
+  return { fetch, calls };
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const CONFIG = { name: "Partner Network", ask_enabled: true, map_url: "/how-it-works",
+  suggested_questions: ["How does it all work?", "How do I approve a new sign-up?"] };
+
+describe("widget", () => {
+  beforeEach(() => { document.body.innerHTML = ""; });
+
+  it("draws the panel from the hub's config", async () => {
+    const { fetch } = hub({ "GET /config": () => res(200, CONFIG) });
+    const w = new Widget({ app: "demo", hub: "https://hub.test/", getToken: () => "tok", fetch });
+    await w.mount();
+    const root = w.root;
+    const chips = [...root.querySelectorAll(".chip")].map((c) => c.textContent);
+    expect(chips).toEqual(CONFIG.suggested_questions);
+    expect(root.querySelector(".map").getAttribute("href")).toBe("/how-it-works");
+    expect(root.querySelector(".intro").textContent).toContain("Partner Network");
+    expect(root.querySelector(".hint").textContent).toBe("Leave out client names and private details.");
+    expect(root.querySelector(".panel").hasAttribute("hidden")).toBe(true);
+    root.querySelector(".launcher").click();
+    expect(root.querySelector(".panel").hasAttribute("hidden")).toBe(false);
+  });
+
+  it("asks with the user token and shows the logged note", async () => {
+    const { fetch, calls } = hub({
+      "GET /config": () => res(200, CONFIG),
+      "POST /ask": () => res(200, { answer: "I couldn't find that.", logged: true, item_id: 4 }),
+    });
+    const w = new Widget({ app: "demo", hub: "https://hub.test", getToken: () => "tok-123", fetch });
+    await w.mount();
+    await w.ask("How do I export?");
+    const ask = calls.find((c) => c.url.endsWith("/ask"));
+    expect(ask.opts.headers["X-User-Token"]).toBe("tok-123");
+    expect(JSON.parse(ask.opts.body).messages).toEqual([{ role: "user", text: "How do I export?" }]);
+    const msgs = [...w.root.querySelectorAll(".msg")].map((m) => m.textContent);
+    expect(msgs[0]).toBe("How do I export?");
+    expect(msgs[1]).toBe("I couldn't find that.");
+    expect(msgs[2]).toContain("Logged for the team");
+  });
+
+  it("sends feedback and lists my items with status and reply", async () => {
+    const { fetch, calls } = hub({
+      "GET /config": () => res(200, CONFIG),
+      "POST /feedback": () => res(201, { id: 1 }),
+      "GET /feedback/mine": () => res(200, [{ id: 1, kind: "bug", message: "Save fails", status: "closed",
+        reply: "Fixed", created_at: "2026-12-13T08:00:00" }]),
+    });
+    const w = new Widget({ app: "demo", hub: "https://hub.test", getToken: () => "t", fetch });
+    await w.mount();
+    w.message.value = "Save fails";
+    w.kind.value = "bug";
+    await w.send();
+    const sent = JSON.parse(calls.find((c) => c.url.endsWith("/feedback")).opts.body);
+    expect(sent).toMatchObject({ kind: "bug", message: "Save fails" });
+    expect(w.message.value).toBe("");
+    const item = w.root.querySelector(".item");
+    expect(item.textContent).toContain("Closed");
+    expect(item.textContent).toContain("Reply: Fixed");
+  });
+
+  it("refuses an empty message without calling the hub", async () => {
+    const { fetch, calls } = hub({ "GET /config": () => res(200, CONFIG) });
+    const w = new Widget({ app: "demo", hub: "https://hub.test", getToken: () => "t", fetch });
+    await w.mount();
+    await w.send();
+    expect(w.fbErr.textContent).toBe("Please tell us a little more.");
+    expect(calls.length).toBe(1);
+  });
+
+  it("gets the token from the app's own endpoint and shows hub errors", async () => {
+    const fetch = vi.fn((url, opts = {}) => {
+      if (url === "/api/feedback-token") return res(200, { token: "from-app" });
+      if (url.endsWith("/config")) return res(200, CONFIG);
+      return res(429, { detail: "That is a lot of questions." });
+    });
+    const w = new Widget({ app: "demo", hub: "https://hub.test", tokenUrl: "/api/feedback-token", fetch });
+    await w.mount();
+    await w.ask("Hello?");
+    expect(fetch.mock.calls.some((c) => c[0] === "/api/feedback-token")).toBe(true);
+    expect(w.root.querySelector(".msg.note").textContent).toBe("That is a lot of questions.");
+  });
+
+  it("asks people to sign in when the app gives no token", async () => {
+    const fetch = vi.fn((url) => url.endsWith("/config") ? res(200, CONFIG) : res(401, {}));
+    const w = new Widget({ app: "demo", hub: "https://hub.test", tokenUrl: "/api/feedback-token", fetch });
+    await w.mount();
+    await w.ask("Hello?");
+    await tick();
+    expect(w.root.querySelector(".msg.note").textContent).toBe("Please sign in to use this panel.");
+  });
+
+  it("text from the hub is never treated as HTML", async () => {
+    const { fetch } = hub({ "GET /config": () => res(200, { ...CONFIG, suggested_questions: ["<img src=x onerror=alert(1)>"] }) });
+    const w = new Widget({ app: "demo", hub: "https://hub.test", getToken: () => "t", fetch });
+    await w.mount();
+    expect(w.root.querySelector("img")).toBeNull();
+    expect(w.root.querySelector(".chip").textContent).toBe("<img src=x onerror=alert(1)>");
+  });
+});

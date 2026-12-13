@@ -1,0 +1,77 @@
+"""Changecubed feedback hub API."""
+import logging
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+from sqlalchemy import select
+
+from .config import get_settings
+from .db import SessionLocal
+from .models import App
+from .routers import admin, auth, public
+from .security import origin_allowed
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+settings = get_settings()
+app = FastAPI(title="Changecubed feedback hub", docs_url=None if settings.app_env == "production" else "/docs",
+              redoc_url=None, openapi_url=None if settings.app_env == "production" else "/openapi.json")
+
+CORS_HEADERS = {"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type, X-User-Token", "Access-Control-Max-Age": "600",
+                "Vary": "Origin"}
+UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _app_for(path: str) -> App | None:
+    parts = path.split("/")          # ["", "v1", "apps", slug, ...]
+    if len(parts) < 4:
+        return None
+    with SessionLocal() as db:
+        return db.scalar(select(App).where(App.slug == parts[3], App.active.is_(True)))
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    path, origin = request.url.path, request.headers.get("origin")
+    if path.startswith("/v1/apps/"):
+        # Widget calls come from each app's own site: allow only the origins listed for that app.
+        allowed = bool(origin) and (a := _app_for(path)) is not None and origin_allowed(a, origin)
+        if request.method == "OPTIONS":
+            if not allowed:
+                return Response(status_code=403)
+            return Response(status_code=204, headers={**CORS_HEADERS, "Access-Control-Allow-Origin": origin})
+        response = await call_next(request)
+        if allowed:
+            response.headers.update({**CORS_HEADERS, "Access-Control-Allow-Origin": origin})
+    elif path.startswith("/api/"):
+        # Dashboard calls come only from the dashboard itself (through its own proxy). Refuse a changing request
+        # that another site's page sent with the person's cookie.
+        if request.method in UNSAFE and origin and origin.rstrip("/") != settings.frontend_origin.rstrip("/"):
+            return JSONResponse({"detail": "Request refused."}, status_code=403)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+    else:
+        response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
+app.include_router(public.router)
+app.include_router(auth.router)
+app.include_router(admin.router)
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/widget.js")
+def widget():
+    f = Path(settings.widget_file)
+    if not f.is_file():
+        return Response("/* widget not deployed yet */", media_type="application/javascript", status_code=404)
+    return FileResponse(f, media_type="application/javascript", headers={"Cache-Control": "public, max-age=300",
+                                                                          "Access-Control-Allow-Origin": "*"})
