@@ -1,0 +1,16 @@
+[Unit]
+Description=Changecubed feedback dashboard
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/apps/feedback-hub/hub/dashboard
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 API_URL=http://127.0.0.1:8040
+ExecStart=%h/apps/.node/current/bin/node node_modules/next/dist/bin/next start -p 3040 -H 127.0.0.1
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=Changecubed feedback hub API
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/apps/feedback-hub/hub/api
+# One worker only: the rate limits live in memory. Listens on this machine only; Caddy is the only way in.
+ExecStart=%h/apps/feedback-hub/hub/api/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8040 --no-proxy-headers --no-access-log
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+# No PrivateTmp here: in a user unit it puts the API in its own user namespace, and the Server screen then
+# cannot see which app folder other processes run from (/proc/PID/cwd is refused).
+
+[Install]
+WantedBy=default.target
