@@ -17,7 +17,7 @@ def demo_app(tmp_path, monkeypatch, db):
     (root / "demo-folder" / "api" / "data.bin").write_bytes(b"x" * 5000)
     (root / "stray").mkdir()
     monkeypatch.setattr(get_settings(), "apps_dir", str(root))
-    for name in ("_app_procs", "_app_dir_of", "_app_usage", "_dir_sizes"):
+    for name in ("_app_procs", "_app_dir_of", "_app_denied", "_app_usage", "_dir_sizes"):
         monkeypatch.setattr(monitor, name, {})
     monkeypatch.setattr(monitor, "_denied", set())
     with socket.socket() as s:
@@ -74,3 +74,20 @@ def test_install_dir_is_a_plain_folder_name(logged_in):
     assert bad.status_code == 422
     ok = logged_in.post("/api/apps", json={"slug": "good-one", "name": "Good", "install_dir": "PartnerNetwork"})
     assert ok.status_code == 201 and ok.json()["install_dir"] == "PartnerNetwork"
+
+
+def test_busy_list_skips_do_not_hide_an_app(demo_app):
+    # the busiest-processes list marks slow processes in _denied; the per-app scan must still count them
+    a, proc, port = demo_app
+    monitor._denied.add(proc.pid)
+    assert proc.pid in monitor.scan_app_usage()["demo-folder"]["pids"]
+
+
+def test_failed_lookup_is_retried(demo_app, monkeypatch):
+    a, proc, port = demo_app
+    real = monitor._proc_folder
+    monkeypatch.setattr(monitor, "_proc_folder", lambda p, root: (None, False))      # e.g. a moment it can't be read
+    assert "demo-folder" not in monitor.scan_app_usage()
+    monkeypatch.setattr(monitor, "_proc_folder", real)
+    monkeypatch.setattr(monitor, "RECHECK_SECONDS", 0)
+    assert proc.pid in monitor.scan_app_usage()["demo-folder"]["pids"]

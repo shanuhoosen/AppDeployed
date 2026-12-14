@@ -207,7 +207,8 @@ APP_SECONDS = 10
 APP_BUDGET_SECONDS = 3.0
 DIR_SIZE_SECONDS = 1800      # folder sizes are walked every half hour
 _app_procs: dict[int, psutil.Process] = {}
-_app_dir_of: dict[int, str | None] = {}
+_app_dir_of: dict[int, tuple[str | None, float]] = {}   # pid -> (app folder or None, when looked up)
+_app_denied: dict[int, float] = {}                         # pid -> when it could not be read (own set, not _denied)
 _app_usage: dict[str, dict] = {}
 _app_usage_at: datetime | None = None
 _dir_sizes: dict[str, int] = {}
@@ -229,57 +230,75 @@ def _folder_of(paths: list[str], root: str) -> str | None:
     return None
 
 
-def _proc_folder(proc: psutil.Process, root: str) -> str | None:
+def _proc_folder(proc: psutil.Process, root: str) -> tuple[str | None, bool]:
+    """The app folder a process runs from, and whether that answer is certain (its working directory could be read)."""
     paths: list[str] = []
+    certain = False
     for get in (proc.cwd, proc.exe):
         try:
             paths.append(get())
+            certain = True
         except (psutil.AccessDenied, psutil.ZombieProcess, OSError):
             pass
     try:
         paths.extend(proc.cmdline()[:4])
     except (psutil.AccessDenied, psutil.ZombieProcess, OSError):
         pass
-    return _folder_of(paths, root)
+    return _folder_of(paths, root), certain
+
+
+RECHECK_SECONDS = 600        # a process found outside the apps folder, or unreadable, is looked at again after this
 
 
 def scan_app_usage(budget: float = APP_BUDGET_SECONDS) -> dict[str, dict]:
-    """CPU (share of one core), memory and process ids per app folder. Each process's folder is looked up once."""
+    """CPU (share of one core), memory and process ids per app folder.
+
+    Each process's folder is looked up once and remembered. This scan keeps its own memory, separate from the
+    busiest-processes list (which skips slow processes), and anything it could not place is looked at again after
+    RECHECK_SECONDS, so an app process is never left out for good because of one bad moment."""
     global _app_usage, _app_usage_at
     root = apps_root()
     start = time.monotonic()
+    now = time.monotonic()
     pids = psutil.pids()
     alive = set(pids)
     totals: dict[str, dict] = {}
     for pid in pids:
         if time.monotonic() - start > budget:
             break
-        if pid in _denied or _app_dir_of.get(pid, "") is None:
+        if now - _app_denied.get(pid, -RECHECK_SECONDS - 1) < RECHECK_SECONDS:
+            continue
+        known = _app_dir_of.get(pid)
+        if known is not None and known[0] is None and now - known[1] < RECHECK_SECONDS:
             continue
         try:
             proc = _app_procs.get(pid) or _app_procs.setdefault(pid, psutil.Process(pid))
-            if pid not in _app_dir_of:
+            if known is None or known[0] is None:
                 proc.username()                     # fails fast for protected Windows processes
-                _app_dir_of[pid] = _proc_folder(proc, root)
-            folder = _app_dir_of[pid]
+                folder, certain = _proc_folder(proc, root)
+                if folder is None and not certain:
+                    _app_denied[pid] = now
+                    continue
+                _app_dir_of[pid] = (folder, now)
+            folder = _app_dir_of[pid][0]
             if folder is None:
                 continue
             with proc.oneshot():
                 cpu = proc.cpu_percent(None)
                 mem = proc.memory_info().rss
         except (psutil.AccessDenied, KeyError):
-            _denied.add(pid)
+            _app_denied[pid] = now
             continue
         except (psutil.NoSuchProcess, psutil.ZombieProcess, OSError):
             continue
+        _app_denied.pop(pid, None)
         t = totals.setdefault(folder, {"cpu_percent": 0.0, "memory": 0, "pids": []})
         t["cpu_percent"] += cpu
         t["memory"] += mem
         t["pids"].append(pid)
-    for gone in [p for p in _app_procs if p not in alive]:
-        _app_procs.pop(gone, None)
-    for gone in [p for p in _app_dir_of if p not in alive]:
-        _app_dir_of.pop(gone, None)
+    for cache in (_app_procs, _app_dir_of, _app_denied):
+        for gone in [p for p in cache if p not in alive]:
+            cache.pop(gone, None)
     for t in totals.values():
         t["cpu_percent"] = round(t["cpu_percent"], 1)
     with _app_lock:
