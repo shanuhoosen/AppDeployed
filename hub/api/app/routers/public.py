@@ -3,7 +3,7 @@ backend; an app's backend can also call with its secret. Nothing here needs a da
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from .. import assistant, settings_store
@@ -18,7 +18,7 @@ NOT_LOGGED = "Your question has been passed to the team, and you'll see their an
 
 
 def load_app(slug: str, request: Request, db: Session = Depends(get_db)) -> App:
-    app = db.scalar(select(App).where(App.slug == slug, App.active.is_(True)))
+    app = db.scalar(select(App).where(App.slug == slug, App.active == true()))
     if not app:
         raise HTTPException(404, "Unknown app.")
     if not origin_allowed(app, request.headers.get("origin")):

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from sqlalchemy import select
+from sqlalchemy import select, true
 
 from .config import get_settings
 from .db import SessionLocal
@@ -29,7 +29,7 @@ def _app_for(path: str) -> App | None:
     if len(parts) < 4:
         return None
     with SessionLocal() as db:
-        return db.scalar(select(App).where(App.slug == parts[3], App.active.is_(True)))
+        return db.scalar(select(App).where(App.slug == parts[3], App.active == true()))
 
 
 @app.middleware("http")

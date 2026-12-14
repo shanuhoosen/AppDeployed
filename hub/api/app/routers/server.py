@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 import psutil
@@ -74,7 +74,7 @@ def apps_usage(cu: CurrentUser = Depends(admin_user), db: Session = Depends(get_
     """Each registered app's share of the server right now, plus folders under APPS_DIR that no app is registered for."""
     usage, sizes, taken_at = monitor.app_usage()
     mem_total = psutil.virtual_memory().total
-    apps = db.scalars(select(App).where(App.active.is_(True)).order_by(App.name)).all()
+    apps = db.scalars(select(App).where(App.active == true()).order_by(App.name)).all()
     rows = [_app_row(a, usage, sizes, mem_total) for a in apps]
     known = {monitor.folder_for(a) for a in apps}
     other = [{"folder": f, "cpu_percent": u["cpu_percent"], "memory": u["memory"], "processes": len(u["pids"]),

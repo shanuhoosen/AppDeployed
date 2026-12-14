@@ -11,7 +11,7 @@ from collections import deque
 from datetime import datetime, timedelta, timezone
 
 import psutil
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, true
 
 from . import settings_store
 from .config import get_settings
@@ -331,7 +331,7 @@ def folder_for(app: App) -> str:
 def store_app_samples() -> None:
     usage, _, _ = app_usage()
     with SessionLocal() as db:
-        for a in db.scalars(select(App).where(App.active.is_(True))).all():
+        for a in db.scalars(select(App).where(App.active == true())).all():
             u = usage.get(folder_for(a))
             db.add(AppUsageSample(app_id=a.id, cpu_percent=u["cpu_percent"] if u else 0.0,
                                   memory_bytes=float(u["memory"]) if u else 0.0, processes=len(u["pids"]) if u else 0))

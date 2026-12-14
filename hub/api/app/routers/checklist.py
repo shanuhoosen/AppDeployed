@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -35,7 +35,7 @@ def item_out(i: ChecklistItem) -> dict:
 
 def summary(db: Session, apps: list[App]) -> dict[int, dict]:
     """passed / failed / total (not applicable ones left out of the total) per app, over active guidelines."""
-    active = set(db.scalars(select(ChecklistItem.id).where(ChecklistItem.active.is_(True))).all())
+    active = set(db.scalars(select(ChecklistItem.id).where(ChecklistItem.active == true())).all())
     out = {a.id: {"passed": 0, "failed": 0, "na": 0, "total": len(active)} for a in apps}
     if not apps:
         return out
@@ -61,11 +61,11 @@ def checklist(production_only: bool = False, include_inactive: bool = False, cu:
               db: Session = Depends(get_db)):
     q = select(ChecklistItem).order_by(ChecklistItem.number)
     if not include_inactive:
-        q = q.where(ChecklistItem.active.is_(True))
+        q = q.where(ChecklistItem.active == true())
     items = db.scalars(q).all()
-    aq = select(App).where(App.active.is_(True)).order_by(App.in_production.desc(), App.name)
+    aq = select(App).where(App.active == true()).order_by(App.in_production.desc(), App.name)
     if production_only:
-        aq = aq.where(App.in_production.is_(True))
+        aq = aq.where(App.in_production == true())
     apps = db.scalars(aq).all()
     names = dict(db.execute(select(User.id, User.full_name)).all())
     checks: dict[int, dict] = {a.id: {} for a in apps}
