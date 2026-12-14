@@ -71,3 +71,23 @@ def test_init_db_loads_the_guidelines_once_and_adds_new_ones(db):
     db.commit()
     init_db.main()                                   # an install from before guideline 17 gets it as number 18
     assert db.query(ChecklistItem).filter_by(title="Light and dark mode").one().number == 21
+
+
+def test_record_checks_from_file(db, tmp_path):
+    import json
+    import os
+    from pathlib import Path
+
+    from app.models import App, AppCheck
+    from scripts import init_db, record_checks
+    with open(os.environ["ADMIN_PASSWORD_FILE"], "w") as f:
+        f.write("a long admin password from the file\n")
+    init_db.main()
+    src = Path(__file__).resolve().parents[2] / "checklist" / "feedback-hub.json"
+    assert record_checks.main(str(src)) == 0                      # every title in the file matches a guideline
+    hub = db.query(App).filter_by(slug="feedback-hub").one()
+    checks = db.query(AppCheck).filter_by(app_id=hub.id).all()
+    assert len(checks) == 20 and {c.status for c in checks} <= {"pass", "fail", "na"}
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"app": "feedback-hub", "results": {"No such guideline": ["pass", "x"]}}))
+    assert record_checks.main(str(bad)) == 1

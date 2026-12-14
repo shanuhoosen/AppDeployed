@@ -1,0 +1,26 @@
+{
+  "app": "feedback-hub",
+  "checked_by_note": "QA by Claude, 14 Dec 2026",
+  "results": {
+    "Dynamic, nothing hardcoded": ["pass", "Apps, guidelines, help guide, footer, token markup, Ask limits, monitor thresholds and email subject are in the database and edited on the dashboard. Only timing constants (refresh intervals) are in code."],
+    "UI through the webagency project": ["fail", "Not done yet. The UI was QA'd for layout, light/dark and hover, but has not been run through the webagency project."],
+    "Admin account": ["pass", "Admin shanu@changecubed.co.za is created from the password file by init_db; never in code or .env. Verified on the PC. On the VM the file ~/downloads/admin_password still has to be created by Shanu."],
+    "Feedback and Ask": ["pass", "Feedback, bugs and Ask panel on every page; unanswered questions are logged as items. The Ask bot is off until it has its own API key, so every question is logged for now."],
+    "On the central dashboard": ["pass", "The hub registers itself as an app. Every item stores the person's email and name; closing emails them once (tested). Live email on the VM to be confirmed after go-live."],
+    "Cyber-security service run": ["fail", "Not run yet. Run Changecubed cyber-security as a service against feedback.changecubed.co.za once it is live."],
+    "AI tokens decided": ["na", "Internal tool for Shanu only: no wallets or selling. Ask token use is still recorded and shown at the 16x markup."],
+    "Apps store decided": ["pass", "Listed in the apps store as an Internal app (never recommended by the advisor); shanuhoosen/changecubed PR 6, to be merged."],
+    "Help file": ["pass", "hub/HELP.md, shown on the Help page and used by the hub's own Ask bot."],
+    "Process map": ["pass", "How it works: clickable map from the whole system down to each screen."],
+    "Own repository": ["pass", "shanuhoosen/AppDeployed."],
+    "Changecubed footer": ["pass", "Logo, © 2026 Change³, info@changecubed.co.za, links to the site and apps store, on every page."],
+    "Email checked at sign-in": ["pass", "Unknown or badly formed email shows \"invalid username\" on blur and on submit (tested)."],
+    "Forgot password": ["pass", "Emailed link, 30 minutes, signs out other sessions (tested)."],
+    "Non-root, minimal ports": ["pass", "systemd --user services with NoNewPrivileges, API and dashboard on 127.0.0.1 only; Caddy (80/443) is the only way in."],
+    "Automated tests pass in CI": ["pass", "GitHub Actions: API (pytest, ruff), dashboard (typecheck, tests, build), widget tests. Green on the latest commit."],
+    "Light and dark mode": ["pass", "Sun/moon switch on every page, remembered; the widget follows it."],
+    "Favicon": ["pass", "icon.svg, the Change³ mark."],
+    "QA: layout and alignment": ["pass", "Every screen checked with Playwright at desktop and phone widths, light and dark; layout centred, 38px inputs and buttons."],
+    "QA: hover states readable": ["pass", "qa/hover-contrast.js over Overview, Items, Apps, Checklist, Server, Map and Settings in light and dark: all hover states pass WCAG AA."]
+  }
+}
