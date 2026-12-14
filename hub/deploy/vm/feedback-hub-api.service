@@ -10,7 +10,8 @@ Restart=always
 RestartSec=5
 UMask=0077
 NoNewPrivileges=true
-PrivateTmp=true
+# No PrivateTmp here: in a user unit it puts the API in its own user namespace, and the Server screen then
+# cannot see which app folder other processes run from (/proc/PID/cwd is refused).
 
 [Install]
 WantedBy=default.target
