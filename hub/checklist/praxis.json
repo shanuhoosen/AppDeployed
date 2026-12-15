@@ -1,0 +1,26 @@
+{
+  "app": "praxis",
+  "checked_by_note": "QA by Claude, 15 Dec 2026",
+  "results": {
+    "Dynamic, nothing hardcoded": ["pass", "Site details (contact email, company site, apps store, hub) are in the database (site settings, edited on the admin page); prices, revenue shares, AI markup and included credit are in the database and edited by the admin. No prices hard-coded."],
+    "UI through the webagency project": ["pass", "Run through the WebAgency design gate on all 21 screens in light and dark: from 114 bans to 0 (see CHANGELOG)."],
+    "Admin account": ["pass", "Admin shanu@changecubed.co.za created by python -m app.init_admin from the password file (PRAXIS_ADMIN_PASSWORD_FILE), never printed or stored in code."],
+    "Feedback and Ask": ["pass", "Changecubed Ask / Feedback panel (hub widget.js) loads on every page of https://praxis.changecubed.co.za; /api/feedback-token signs who is asking."],
+    "On the central dashboard": ["pass", "Registered on the hub as 'praxis' with its signing secret on the server; the worker sends a heartbeat every 5 minutes. Items carry the user's email and name (hub side)."],
+    "Cyber-security service run": ["fail", "Not run yet. Run Changecubed cyber-security as a service against praxis.changecubed.co.za."],
+    "AI tokens decided": ["pass", "Owner decision: AI credit is shown as AI tokens, not rands; sold separately as a wallet (each book includes some credit, readers top up); markup 16x token cost, editable on the admin page."],
+    "Apps store decided": ["pass", "Owner decision: listed in the Changecubed apps store (catalog id praxis). Its status there still says In development."],
+    "Help file": ["pass", "/help page (same text is the hub's help guide), linked from the footer."],
+    "Process map": ["pass", "/how-it-works: clickable map from roles to stages down to each screen, linked from the footer."],
+    "Own repository": ["pass", "shanuhoosen/praxis."],
+    "Changecubed footer": ["pass", "Change³ logo, changecubed.co.za, info@changecubed.co.za, apps store link and © 2026 Change³. All rights reserved., on every page (checked live)."],
+    "Email checked at sign-in": ["pass", "Unknown email shows \"Invalid username\" (checked live). Badly formed email now also shows \"Invalid username\" instead of the browser pop-up: shanuhoosen/praxis PR 1, to be merged and deployed."],
+    "Forgot password": ["pass", "/forgot-password and /reset-password with an emailed link; linked from sign-in."],
+    "Non-root, minimal ports": ["pass", "systemd --user services (API 127.0.0.1:8045, web 127.0.0.1:3045, worker) with NoNewPrivileges; Caddy (80/443) is the only way in."],
+    "Automated tests pass in CI": ["pass", "GitHub Actions: backend (ruff, pytest, pip-audit), backend on Postgres with migration check, frontend (npm audit, typecheck, build), images. Green on main (fddbb67)."],
+    "Light and dark mode": ["pass", "Sun/moon switch in the nav on every page, remembered (cc-theme), applied before first paint."],
+    "Favicon": ["pass", "icon.svg (checked live)."],
+    "QA: layout and alignment": ["pass", "17 pages checked with Playwright at 1400px and 390px, light and dark: no sideways scroll, main content centred, fields line up. Single-card pages (sign in etc.) were left-aligned; centred in PR 1."],
+    "QA: hover states readable": ["pass", "qa/hover-contrast.js over 17 public, reader and admin pages in light and dark: all hover states pass WCAG AA."]
+  }
+}
