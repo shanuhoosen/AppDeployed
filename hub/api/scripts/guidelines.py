@@ -22,4 +22,5 @@ GUIDELINES = [
     ("Favicon", "The app has its own favicon, so it is easy to find among open browser tabs."),
     ("QA: layout and alignment", "Every screen is checked at desktop and phone widths: content is centred, and forms, labels, textboxes and buttons line up with consistent sizes and spacing."),
     ("QA: hover states readable", "Hovering over any card, button, link, row or menu item keeps its text readable: the hover colour still contrasts with the text (at least 4.5:1 for normal text) in both light and dark mode, and nothing turns white on white or dark on dark."),
+    ("Nightly backups to CipherVault", "The app's databases (dumps, not raw files), uploads, .env and Docker volumes are in the VM's nightly encrypted backup to CipherVault (cv-backup, kept 14 daily, 8 weekly, 12 monthly), and a restore of the latest backup has been tested (sudo cv-backup restore-test passes)."),
 ]

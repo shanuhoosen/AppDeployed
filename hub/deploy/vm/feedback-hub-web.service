@@ -10,7 +10,8 @@ Restart=always
 RestartSec=5
 UMask=0077
 NoNewPrivileges=true
-PrivateTmp=true
+# No PrivateTmp: in a user unit it needs a user namespace, and systemd can refuse to start the unit with
+# "unavailable resources" (seen 16 Dec 2026); the API unit dropped it for the same family of reasons.
 
 [Install]
 WantedBy=default.target

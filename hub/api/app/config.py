@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     # Where the apps live on this machine (each app in its own folder, e.g. ~/apps/partners); per-app use is measured
     # by which folder a process runs from. On a PC set it to the folder that holds the app clones.
     apps_dir: str = "~/apps"
+    # Written by cv-backup (root) after each nightly backup to CipherVault and each restore test; the Backups screen
+    # only reads it, so the hub never needs root or the backup keys.
+    backup_status_file: str = "/var/lib/cv-backup/status.json"
 
     # The shared widget, served at /widget.js (install.sh copies it from widget/src on deploy).
     widget_file: str = str(API_DIR / "static" / "changecubed-widget.js")
