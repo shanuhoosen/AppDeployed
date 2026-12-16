@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { bytes, duration } from "@/lib/units";
 
-type Db = { engine: "sqlserver" | "postgres"; server: string; name: string; bytes: number; ok: boolean;
+type Db = { engine: "sqlserver" | "postgres" | "sqlite"; server: string; name: string; bytes: number; ok: boolean;
   app_folder: string | null; restore_ok: boolean | null; restore_detail: string | null };
 type Row = { app_id: number; slug: string; name: string; folder: string; in_production: boolean; in_backup: boolean;
   files: number; bytes: number; databases: Db[]; state: "ok" | "warning" | "missing" };
@@ -22,7 +22,7 @@ const STATE = {
   warning: { cls: "warning", icon: "▲", label: "Check" },
   missing: { cls: "critical", icon: "■", label: "Not backed up" },
 };
-const ENGINE = { sqlserver: "SQL Server", postgres: "PostgreSQL" };
+const ENGINE = { sqlserver: "SQL Server", postgres: "PostgreSQL", sqlite: "SQLite file" };
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const took = (s: number) => (s < 60 ? `${s}s` : duration(s));
 const where = (d: Db) => `${ENGINE[d.engine] ?? d.engine}${d.server.startsWith("docker:") ? ` in Docker (${d.server.slice(7)})` : ""}`;
@@ -93,7 +93,7 @@ export default function BackupsPage() {
 
       <h2>Apps</h2>
       <p className="muted">Each registered app: its folder under <code>{b.apps_dir}</code> in the latest backup, and the databases it uses
-        (found from its .env files).</p>
+        (from its .env files, its Docker Compose folder, and any SQLite files in its folder).</p>
       <table>
         <thead><tr><th>App</th><th>Status</th><th>Folder in backup</th><th>Databases</th></tr></thead>
         <tbody>

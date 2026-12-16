@@ -85,7 +85,11 @@ dump_pg() {
   local t dir db list n=0
   for t in $(pg_targets); do
     n=1; dir="$STAGE/pg-$(safe "${t#docker:}")"; mkdir -p "$dir"
-    if [ "$t" != local ]; then docker inspect -f '{{.Config.Image}}' "${t#docker:}" > "$dir/IMAGE"; fi
+    if [ "$t" != local ]; then
+      docker inspect -f '{{.Config.Image}}' "${t#docker:}" > "$dir/IMAGE"
+      # the Docker Compose folder tells the hub which app these databases belong to
+      printf '%s\t%s\n' "$t" "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "${t#docker:}" 2>/dev/null)" >> "$STATE/containers.tsv"
+    fi
     pg "$t" pg_dumpall --globals-only > "$dir/globals.sql" || warn "PostgreSQL $t: roles dump failed"
     list=$(pg_dbs "$t") || warn "PostgreSQL $t: could not list databases"
     for db in $list; do
@@ -95,6 +99,51 @@ dump_pg() {
     done
   done
   [ "$n" = 1 ] || log "PostgreSQL: none running, skipped"
+}
+
+# ---------- SQLite files inside the app folders ----------
+# Copied with SQLite's own backup API, so a file being written to still gives a consistent copy.
+dump_sqlite() {
+  [ -n "$APPS_DIR" ] && [ -d "$APPS_DIR" ] || return 0
+  rm -rf "${STAGE:?}/sqlite"
+  local folder rel size good
+  while IFS=$'\t' read -r folder rel size good; do
+    if [ "$good" = 1 ]; then log "SQLite: $folder/$rel copied"; else warn "SQLite: copy of $folder/$rel failed"; fi
+    dbrec sqlite "$folder" "$rel" "$size" "$good"
+  done < <(python3 -I - "$APPS_DIR" "$STAGE/sqlite" <<'PY'
+import os, sqlite3, sys
+apps, out = sys.argv[1], sys.argv[2]
+SKIP = {"node_modules", ".venv", "venv", ".git", ".next", "__pycache__", ".cache"}
+EXT = (".db", ".sqlite", ".sqlite3", ".db3")
+for folder in sorted(os.listdir(apps)):
+    root = os.path.join(apps, folder)
+    if folder.startswith(".") or not os.path.isdir(root):
+        continue
+    for d, subdirs, files in os.walk(root):
+        subdirs[:] = [x for x in subdirs if x not in SKIP and d.count(os.sep) - root.count(os.sep) < 5]
+        for fn in files:
+            src = os.path.join(d, fn)
+            if not fn.lower().endswith(EXT) or os.path.islink(src):
+                continue
+            try:
+                with open(src, "rb") as f:
+                    if f.read(16) != b"SQLite format 3\0":
+                        continue
+            except OSError:
+                continue
+            rel = os.path.relpath(src, root)
+            dst = os.path.join(out, folder, rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            try:
+                a = sqlite3.connect(f"file:{src}?mode=ro", uri=True, timeout=30)
+                b = sqlite3.connect(dst)
+                a.backup(b)
+                a.close(); b.close()
+                print(f"{folder}\t{rel}\t{os.path.getsize(dst)}\t1")
+            except sqlite3.Error:
+                print(f"{folder}\t{rel}\t0\t0")
+PY
+)
 }
 
 # ---------- Docker volumes ----------
@@ -115,8 +164,8 @@ docker_excludes() {
 cmd_run() {
   local start; start=$(date +%s)
   log "== dumping databases"
-  : > "$STATE/dbs.tsv"
-  dump_mssql; dump_pg
+  : > "$STATE/dbs.tsv"; : > "$STATE/containers.tsv"
+  dump_mssql; dump_pg; dump_sqlite
   log "== backing up to $RESTIC_REPOSITORY"
   local ex; ex=$(mktemp)
   cat > "$ex" <<'X'
@@ -194,6 +243,31 @@ cmd_restore_test() {
   fi
   # PostgreSQL: restore each dump into <db>_restoretest on the same server, count tables, drop it
   local dir t name dump tdb tables
+  # SQLite: open each restored copy, run SQLite's integrity check and count its tables
+  if [ -d "$T$STAGE/sqlite" ]; then
+    local folder rel good detail
+    while IFS=$'\t' read -r folder rel good detail; do
+      if [ "$good" = 1 ]; then log "SQLite: $folder/$rel restored, $detail"; ok=$((ok+1))
+      else warn "SQLite: $folder/$rel restore check failed: $detail"; fails=$((fails+1)); fi
+      rtrec sqlite "$folder" "$rel" "$good" "$detail"
+    done < <(python3 -I - "$T$STAGE/sqlite" <<'PY'
+import os, sqlite3, sys
+base = sys.argv[1]
+for d, _, files in os.walk(base):
+    for fn in files:
+        p = os.path.join(d, fn)
+        folder, rel = os.path.relpath(p, base).split(os.sep, 1)
+        try:
+            c = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+            check = c.execute("PRAGMA integrity_check").fetchone()[0]
+            n = c.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+            c.close()
+            print(f"{folder}\t{rel}\t{1 if check == 'ok' else 0}\t{n} tables, integrity check {check}"[:300])
+        except sqlite3.Error as e:
+            print(f"{folder}\t{rel}\t0\t{str(e)[:200]}")
+PY
+)
+  fi
   for dir in "$T$STAGE"/pg-*; do
     [ -d "$dir" ] || continue
     name=${dir##*/pg-}
@@ -280,13 +354,46 @@ def db_names(root):
     return names
 uses = {f: db_names(os.path.join(apps_dir, f)) for f in folders}
 
+# a database in a Docker container belongs to the app whose folder holds the container's Compose project, or whose
+# compose file names the container
+containers = {}
+if os.path.exists(f"{state}/containers.tsv"):
+    for line in open(f"{state}/containers.tsv", errors="replace"):
+        p = line.rstrip("\n").split("\t")
+        if len(p) != 2:
+            continue
+        server, wd = p
+        top = wd[len(prefix):].split("/")[0] if wd.startswith(prefix) else None
+        if not (top and top in folders):
+            top = None
+            cname = server.split(":", 1)[-1]
+            for f in folders:
+                root = os.path.join(apps_dir, f)
+                for d, subdirs, files in os.walk(root):
+                    subdirs[:] = [s for s in subdirs if s not in SKIP and d.count(os.sep) - root.count(os.sep) < 2]
+                    for fn in files:
+                        if fn.endswith((".yml", ".yaml")) and "compose" in fn:
+                            try:
+                                if re.search(r"container_name:\s*['\"]?" + re.escape(cname) + r"['\"]?\s*$",
+                                             open(os.path.join(d, fn), errors="replace").read(), re.M):
+                                    top = f
+                            except OSError:
+                                pass
+                if top:
+                    break
+        if top:
+            containers[server] = top
+
 dbs = []
 for line in open(f"{state}/dbs.tsv", errors="replace"):
     parts = line.rstrip("\n").split("\t")
     if len(parts) != 5:
         continue
     engine, server, name, size, good = parts
-    owner = next((f for f, n in uses.items() if name.lower() in n), None)
+    if engine == "sqlite":
+        owner = server if server in folders else None
+    else:
+        owner = containers.get(server) or next((f for f, n in uses.items() if name.lower() in n), None)
     d = {"engine": engine, "server": server, "name": name, "bytes": int(size or 0), "ok": good == "1", "app_folder": owner}
     dbs.append(d)
     if owner:
