@@ -7,6 +7,10 @@
 #   cv-backup status         last run, last restore test and the snapshot list
 #   cv-backup restore PATH [TARGET]   restore PATH from the latest snapshot into TARGET (default /var/tmp/cv-restore)
 #
+# After each run and restore test it writes /var/lib/cv-backup/status.json (readable by everyone, no secrets in it):
+# which app folders and databases are in the latest snapshot and what the restore test found. The feedback hub's
+# Backups screen reads that file, so the hub never needs root or the CipherVault keys.
+#
 # Settings and keys: /root/.ciphervault/env (root only). Repository password: /root/.ciphervault/repo-password.
 set -euo pipefail
 umask 077
@@ -25,10 +29,14 @@ export RESTIC_CACHE_DIR=${RESTIC_CACHE_DIR:-/root/.cache/restic}
 R_OPTS=()
 case "$RESTIC_REPOSITORY" in s3:*) R_OPTS=(-o s3.bucket-lookup=path -o "s3.region=${CV_REGION:-us-east-1}");; esac
 r() { restic "${R_OPTS[@]}" "$@"; }
-mkdir -p "$STATE"
+APPS_DIR=${CV_APPS_DIR:-$(ls -d /home/*/apps 2>/dev/null | head -1)}
+mkdir -p "$STATE"; chmod 755 "$STATE"
 log() { echo "[$(date '+%F %T')] $*"; }
 WARN=()
 warn() { log "WARNING: $*"; WARN+=("$*"); }
+# one line per database dumped (engine, server, name, bytes, ok) and per restore check (kind, server, name, ok, detail)
+dbrec() { printf '%s\t%s\t%s\t%s\t%s\n' "$@" >> "$STATE/dbs.tsv"; }
+rtrec() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$(printf '%s' "$5" | tr '\t\n' '  ')" >> "$STATE/restore.tsv"; }
 
 # ---------- SQL Server ----------
 have_mssql() { [ -x "$SQLCMD" ] && [ -f "$SAFILE" ] && systemctl is-active -q mssql-server 2>/dev/null; }
@@ -39,13 +47,15 @@ dump_mssql() {
   have_mssql || { log "SQL Server: not on this machine, skipped"; return 0; }
   install -d -o mssql -g mssql -m 700 "$MSSQL_STAGE"
   find "$MSSQL_STAGE" -name '*.bak' -delete
-  local db
-  for db in $(mssql_dbs); do
+  local db list
+  list=$(mssql_dbs) || warn "SQL Server: could not list databases"
+  for db in $list; do
     case "$db" in *[!A-Za-z0-9_-]*) warn "SQL Server: skipped database with unusual name"; continue;; esac
     if msql -Q "BACKUP DATABASE [$db] TO DISK = N'$MSSQL_STAGE/$db.bak' WITH COPY_ONLY, CHECKSUM, INIT" >/dev/null \
        && msql -Q "RESTORE VERIFYONLY FROM DISK = N'$MSSQL_STAGE/$db.bak' WITH CHECKSUM" >/dev/null; then
       log "SQL Server: $db dumped ($(du -h "$MSSQL_STAGE/$db.bak" | cut -f1))"
-    else warn "SQL Server: backup of $db failed"; fi
+      dbrec sqlserver local "$db" "$(stat -c %s "$MSSQL_STAGE/$db.bak")" 1
+    else warn "SQL Server: backup of $db failed"; dbrec sqlserver local "$db" 0 0; fi
   done
 }
 
@@ -72,14 +82,16 @@ safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9_.-' '_'; }
 dump_pg() {
   install -d -m 700 "$STAGE"
   rm -rf "${STAGE:?}"/pg-*
-  local t dir db n=0
+  local t dir db list n=0
   for t in $(pg_targets); do
     n=1; dir="$STAGE/pg-$(safe "${t#docker:}")"; mkdir -p "$dir"
     if [ "$t" != local ]; then docker inspect -f '{{.Config.Image}}' "${t#docker:}" > "$dir/IMAGE"; fi
     pg "$t" pg_dumpall --globals-only > "$dir/globals.sql" || warn "PostgreSQL $t: roles dump failed"
-    for db in $(pg_dbs "$t"); do
+    list=$(pg_dbs "$t") || warn "PostgreSQL $t: could not list databases"
+    for db in $list; do
       if pg "$t" pg_dump -Fc -d "$db" > "$dir/$(safe "$db").dump"; then log "PostgreSQL $t: $db dumped ($(du -h "$dir/$(safe "$db").dump" | cut -f1))"
-      else warn "PostgreSQL $t: dump of $db failed"; fi
+        dbrec postgres "$t" "$db" "$(stat -c %s "$dir/$(safe "$db").dump")" 1
+      else warn "PostgreSQL $t: dump of $db failed"; dbrec postgres "$t" "$db" 0 0; fi
     done
   done
   [ "$n" = 1 ] || log "PostgreSQL: none running, skipped"
@@ -103,6 +115,7 @@ docker_excludes() {
 cmd_run() {
   local start; start=$(date +%s)
   log "== dumping databases"
+  : > "$STATE/dbs.tsv"
   dump_mssql; dump_pg
   log "== backing up to $RESTIC_REPOSITORY"
   local ex; ex=$(mktemp)
@@ -143,12 +156,14 @@ X
   rm -rf "${STAGE:?}"/pg-*; find "$MSSQL_STAGE" -name '*.bak' -delete 2>/dev/null || true
   local status="OK"; [ ${#WARN[@]} -eq 0 ] || status="OK with ${#WARN[@]} warning(s): ${WARN[*]}"
   printf '%s\tsnapshot %s\t%ss\t%s\n' "$(date -Is)" "$snap" "$(( $(date +%s) - start ))" "$status" > "$STATE/last-backup"
+  write_backup_json "$snap" "$(( $(date +%s) - start ))" "$([ ${#WARN[@]} -eq 0 ] && echo 1 || echo 0)" || log "WARNING: could not write status.json"
   log "Backup $status (snapshot $snap)"
   [ ${#WARN[@]} -eq 0 ]
 }
 
 cmd_restore_test() {
   local T=/var/tmp/cv-restore-test fails=0 ok=0
+  : > "$STATE/restore.tsv"
   rm -rf "$T"; mkdir -p "$T"
   log "== restoring databases and sample files from the latest snapshot"
   r restore latest --target "$T" --include "$STAGE" --include "$MSSQL_STAGE" --include /etc/hostname --include /etc/fstab --quiet
@@ -156,7 +171,8 @@ cmd_restore_test() {
   local f
   for f in /etc/hostname /etc/fstab; do
     [ -f "$f" ] || continue
-    if cmp -s "$f" "$T$f"; then log "file $f restored identical"; ok=$((ok+1)); else warn "file $f differs after restore"; fails=$((fails+1)); fi
+    if cmp -s "$f" "$T$f"; then log "file $f restored identical"; ok=$((ok+1)); rtrec file local "$f" 1 "identical to the live file"
+    else warn "file $f differs after restore"; fails=$((fails+1)); rtrec file local "$f" 0 "differs from the live file"; fi
   done
   # SQL Server: restore each .bak as <db>_restoretest, compare table counts with the live database, drop it
   if have_mssql && [ -d "$T$MSSQL_STAGE" ]; then
@@ -169,8 +185,10 @@ cmd_restore_test() {
       if msql -Q "RESTORE DATABASE [$test] FROM DISK = N'$bak' WITH ${moves} CHECKSUM, RECOVERY, REPLACE" >/dev/null; then
         live=$(msql -d "$db" -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.tables" | tr -d '[:space:]')
         got=$(msql -d "$test" -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.tables" | tr -d '[:space:]')
-        msql -Q "DBCC CHECKDB([$test]) WITH NO_INFOMSGS" >/dev/null && log "SQL Server: $db restored, $got of $live tables, integrity check OK" && ok=$((ok+1)) || { warn "SQL Server: $db integrity check failed"; fails=$((fails+1)); }
-      else warn "SQL Server: restore of $db failed"; fails=$((fails+1)); fi
+        if msql -Q "DBCC CHECKDB([$test]) WITH NO_INFOMSGS" >/dev/null; then
+          log "SQL Server: $db restored, $got of $live tables, integrity check OK"; ok=$((ok+1)); rtrec sqlserver local "$db" 1 "$got of $live tables, integrity check OK"
+        else warn "SQL Server: $db integrity check failed"; fails=$((fails+1)); rtrec sqlserver local "$db" 0 "integrity check failed"; fi
+      else warn "SQL Server: restore of $db failed"; fails=$((fails+1)); rtrec sqlserver local "$db" 0 "restore failed"; fi
       msql -Q "IF DB_ID('$test') IS NOT NULL DROP DATABASE [$test]" >/dev/null || true
     done
   fi
@@ -187,16 +205,143 @@ cmd_restore_test() {
       pg "$t" psql -X -q -d postgres -c "SET client_min_messages TO warning" -c "DROP DATABASE IF EXISTS \"$tdb\"" -c "CREATE DATABASE \"$tdb\"" >/dev/null
       if pg "$t" pg_restore --no-owner --no-acl --exit-on-error -d "$tdb" < "$dump" 2>"$T/pg_restore.err"; then
         tables=$(pg "$t" psql -X -At -d "$tdb" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')")
-        log "PostgreSQL $t: $(basename "$dump" .dump) restored, $tables tables"; ok=$((ok+1))
-      else warn "PostgreSQL $t: restore of $(basename "$dump" .dump) failed: $(head -c 300 "$T/pg_restore.err")"; fails=$((fails+1)); fi
+        log "PostgreSQL $t: $(basename "$dump" .dump) restored, $tables tables"; ok=$((ok+1)); rtrec postgres "$t" "$(basename "$dump" .dump)" 1 "$tables tables"
+      else warn "PostgreSQL $t: restore of $(basename "$dump" .dump) failed: $(head -c 300 "$T/pg_restore.err")"; fails=$((fails+1))
+        rtrec postgres "$t" "$(basename "$dump" .dump)" 0 "restore failed: $(head -c 200 "$T/pg_restore.err")"; fi
       pg "$t" psql -X -q -d postgres -c "DROP DATABASE IF EXISTS \"$tdb\"" >/dev/null || true
     done
   done
   rm -rf "$T"
   local res="PASS ($ok restored)"; [ "$fails" = 0 ] && [ "$ok" -gt 0 ] || res="FAIL ($fails failed, $ok restored)"
   printf '%s\t%s\n' "$(date -Is)" "$res" > "$STATE/last-restore-test"
+  publish_status || log "WARNING: could not write status.json"
   log "Restore test $res"
   [ "$fails" = 0 ] && [ "$ok" -gt 0 ]
+}
+
+# ---------- status.json for the hub's Backups screen ----------
+write_backup_json() {  # snapshot seconds ok(1/0)
+  r ls --json --recursive latest "$APPS_DIR" > "$STATE/ls.json" 2>/dev/null || : > "$STATE/ls.json"
+  r stats --json --mode raw-data > "$STATE/stats.json" 2>/dev/null || echo '{}' > "$STATE/stats.json"
+  r snapshots --json > "$STATE/snaps.json" 2>/dev/null || echo '[]' > "$STATE/snaps.json"
+  printf '%s\n' "${WARN[@]}" | sed '/^$/d' > "$STATE/warnings.txt"
+  python3 -I - "$STATE" "$APPS_DIR" "$1" "$2" "$3" "$RESTIC_REPOSITORY" <<'PY'
+import datetime, json, os, re, sys
+from urllib.parse import urlparse
+state, apps_dir, snap, secs, ok, repo = sys.argv[1:7]
+prefix = apps_dir.rstrip("/") + "/"
+folders = {}
+if os.path.isdir(apps_dir):
+    for f in sorted(os.listdir(apps_dir)):
+        if not f.startswith(".") and os.path.isdir(os.path.join(apps_dir, f)):
+            folders[f] = {"folder": f, "in_backup": False, "files": 0, "bytes": 0, "databases": []}
+for line in open(f"{state}/ls.json", errors="replace"):
+    try:
+        n = json.loads(line)
+    except ValueError:
+        continue
+    p = n.get("path", "")
+    if n.get("struct_type", "node") != "node" or not p.startswith(prefix):
+        continue
+    top = p[len(prefix):].split("/")[0]
+    if top not in folders:
+        continue
+    folders[top]["in_backup"] = True
+    if n.get("type") == "file":
+        folders[top]["files"] += 1
+        folders[top]["bytes"] += int(n.get("size") or 0)
+
+# which database each app uses, from its .env files (only the database name is kept)
+NAME_KEYS = {"DB_NAME", "DATABASE_NAME", "POSTGRES_DB", "PGDATABASE", "DB_DATABASE", "MSSQL_DATABASE"}
+line_re = re.compile(r"""^\s*(?:export\s+)?([A-Za-z0-9_]+)\s*=\s*["']?([^"'\s#]+)""")
+SKIP = {"node_modules", ".venv", "venv", ".git", ".next", "__pycache__", ".cache"}
+def db_names(root):
+    names = set()
+    for d, subdirs, files in os.walk(root):
+        subdirs[:] = [s for s in subdirs if s not in SKIP and d.count(os.sep) - root.count(os.sep) < 3]
+        for fn in files:
+            if fn != ".env" and not fn.startswith(".env."):
+                continue
+            try:
+                lines = open(os.path.join(d, fn), errors="replace").read().splitlines()
+            except OSError:
+                continue
+            for ln in lines:
+                m = line_re.match(ln)
+                if not m:
+                    continue
+                k, v = m.group(1).upper(), m.group(2)
+                if k in NAME_KEYS:
+                    names.add(v.lower())
+                elif "://" in v and ("DATABASE" in k or k.startswith("DB") or k.endswith("DB_URL")):
+                    path = urlparse(v).path.strip("/").split("/")[0]
+                    if path:
+                        names.add(path.lower())
+    return names
+uses = {f: db_names(os.path.join(apps_dir, f)) for f in folders}
+
+dbs = []
+for line in open(f"{state}/dbs.tsv", errors="replace"):
+    parts = line.rstrip("\n").split("\t")
+    if len(parts) != 5:
+        continue
+    engine, server, name, size, good = parts
+    owner = next((f for f, n in uses.items() if name.lower() in n), None)
+    d = {"engine": engine, "server": server, "name": name, "bytes": int(size or 0), "ok": good == "1", "app_folder": owner}
+    dbs.append(d)
+    if owner:
+        folders[owner]["databases"].append(name)
+try:
+    stored = int(json.load(open(f"{state}/stats.json")).get("total_size") or 0)
+except (ValueError, AttributeError):
+    stored = 0
+try:
+    snaps = len(json.load(open(f"{state}/snaps.json")) or [])
+except ValueError:
+    snaps = 0
+out = {"at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "snapshot": snap,
+       "seconds": int(secs), "ok": ok == "1", "warnings": open(f"{state}/warnings.txt").read().splitlines(),
+       "repository": repo, "apps_dir": apps_dir, "stored_bytes": stored, "snapshots": snaps,
+       "folders": list(folders.values()), "databases": dbs}
+json.dump(out, open(f"{state}/backup.json", "w"), indent=1)
+PY
+  rm -f "$STATE/ls.json" "$STATE/stats.json" "$STATE/snaps.json" "$STATE/warnings.txt"
+  publish_status
+}
+
+publish_status() {  # merge the last backup and the last restore test into status.json
+  python3 -I - "$STATE" <<'PY'
+import datetime, json, os, sys
+state = sys.argv[1]
+def load(name):
+    try:
+        return json.load(open(f"{state}/{name}"))
+    except (OSError, ValueError):
+        return None
+backup = load("backup.json")
+results = []
+if os.path.exists(f"{state}/restore.tsv"):
+    for line in open(f"{state}/restore.tsv", errors="replace"):
+        p = line.rstrip("\n").split("\t")
+        if len(p) == 5:
+            results.append({"kind": p[0], "server": p[1], "name": p[2], "ok": p[3] == "1", "detail": p[4]})
+restore = None
+if os.path.exists(f"{state}/last-restore-test"):
+    at = open(f"{state}/last-restore-test").read().split("\t")[0].strip()
+    bad = sum(1 for r in results if not r["ok"])
+    restore = {"at": at, "ok": bad == 0 and len(results) > 0, "restored": len(results) - bad, "failed": bad, "results": results}
+if backup:
+    for d in backup["databases"]:
+        m = next((r for r in results if r["kind"] == d["engine"] and r["server"] == d["server"]
+                  and r["name"].lower() in (d["name"].lower(), "".join(c if c.isalnum() or c in "_.-" else "_" for c in d["name"]).lower())), None)
+        d["restore_ok"], d["restore_detail"] = (m["ok"], m["detail"]) if m else (None, None)
+status = {"version": 1, "written_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+          "backup": backup, "restore_test": restore}
+tmp = f"{state}/status.json.tmp"
+json.dump(status, open(tmp, "w"), indent=1)
+os.chmod(tmp, 0o644)
+os.replace(tmp, f"{state}/status.json")
+PY
 }
 
 cmd_status() {

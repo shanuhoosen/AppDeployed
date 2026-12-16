@@ -10,7 +10,7 @@ from .config import get_settings
 from .db import SessionLocal
 from .models import App
 from . import monitor
-from .routers import admin, auth, checklist, public, server
+from .routers import admin, auth, backups, checklist, public, server
 from .security import origin_allowed
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -64,6 +64,7 @@ app.include_router(auth.router)
 app.include_router(admin.router)
 app.include_router(checklist.router)
 app.include_router(server.router)
+app.include_router(backups.router)
 
 
 @app.on_event("startup")

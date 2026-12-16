@@ -44,6 +44,7 @@ export const LEVELS: Record<string, Level> = {
       { id: "items", title: "Items", text: "Each item stores the app, the person's email and name, status and reply.", href: "/items" },
       { id: "heartbeat", title: "Heartbeat", text: "Apps check in on deploy and every few minutes, so you see what is live.", href: "/" },
       { id: "server", title: "Server monitor", text: "CPU, memory, disk and network of the VM live and over a week, and what each app uses: click an app for its processes, ports, uptime and history.", href: "/server" },
+      { id: "backups", title: "Backups", text: "Each app's folder and databases in last night's encrypted CipherVault backup, and the weekly restore test.", href: "/backups" },
       { id: "settings", title: "Settings", text: "Token markup and Ask limits live in the database, not in code.", href: "/settings" },
     ],
   },
