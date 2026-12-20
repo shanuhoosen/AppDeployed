@@ -56,6 +56,9 @@ class Settings(BaseSettings):
 
     # Server monitor: seconds between hardware readings (0 switches the background sampler off, as in tests)
     monitor_interval_seconds: int = 60
+    # Written by cv-backup (root) after each nightly backup to CipherVault and each restore test; the Backups screen
+    # only reads it, so the hub never needs root or the backup keys.
+    backup_status_file: str = "/var/lib/cv-backup/status.json"
     # Where the apps live on this machine (each app in its own folder, e.g. ~/apps/partners); per-app use is measured
     # by which folder a process runs from. On a PC set it to the folder that holds the app clones.
     apps_dir: str = "~/apps"
