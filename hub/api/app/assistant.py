@@ -3,9 +3,15 @@ guide does not cover the question, so the hub can log it as a bug. It gets no na
 guide, the screen the person is on, and what they typed."""
 import json
 import logging
+import os
+import re
+import shutil
+import subprocess
+import tempfile
 import threading
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 import anthropic
 
@@ -58,13 +64,112 @@ def _client() -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=get_settings().assistant_api_key, timeout=25.0, max_retries=0)
 
 
+CLI_TIMEOUT_SECONDS = 25        # same reason as the API client's timeout
+_cli_slots = threading.BoundedSemaphore(2)   # each CLI answer is a process; keep a burst from flooding the VM
+CLI_JSON_RULE = (
+    "\n\nReply with ONLY a JSON object, no other text and no code fence, in exactly this form: "
+    '{"answered": true or false, "answer": "your answer"}'
+)
+
+
+def _cli_mode() -> bool:
+    return get_settings().assistant_engine.strip().lower() == "cli"
+
+
+def cli_path() -> str | None:
+    """The claude binary for the CLI engine, or None when this machine has none."""
+    configured = get_settings().assistant_cli.strip()
+    if configured:
+        p = Path(configured).expanduser()
+        return str(p) if p.is_file() and os.access(p, os.X_OK) else None
+    home = Path("~/.local/bin/claude").expanduser()
+    if home.is_file() and os.access(home, os.X_OK):
+        return str(home)
+    return shutil.which("claude")
+
+
 def enabled() -> bool:
+    if _cli_mode():
+        return cli_path() is not None
     return bool(get_settings().assistant_api_key)
+
+
+def _conversation(messages: list[dict]) -> str:
+    """The chat so far as one prompt: the CLI takes a single message, not a list of turns."""
+    if len(messages) == 1:
+        return str(messages[0]["content"])
+    lines = []
+    for m in messages:
+        who = "Person" if m["role"] == "user" else "You (earlier)"
+        lines.append(f"{who}: {m['content']}")
+    return "The conversation so far; answer the person's last message.\n\n" + "\n\n".join(lines)
+
+
+def _parse(text: str) -> dict:
+    text = text.strip()
+    try:
+        return json.loads(text)
+    except ValueError:
+        found = re.search(r"\{.*\}", text, re.S)     # tolerate a stray sentence or fence around the object
+        if not found:
+            raise
+        return json.loads(found.group(0))
+
+
+def _ask_cli(app_name: str, guide: str, model: str, messages: list[dict]) -> Reply:
+    cli = cli_path()
+    if not cli:
+        raise AssistantUnavailable("no cli")
+    if not _cli_slots.acquire(blocking=False):
+        raise AssistantUnavailable("busy")
+    # The CLI must use its own sign-in (the subscription), never an API key that happens to be in the environment.
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+    try:
+        with tempfile.TemporaryDirectory(prefix="hub_ask_") as tmp:
+            sys_file = Path(tmp) / "system.txt"
+            sys_file.write_text(system_prompt(app_name, guide) + CLI_JSON_RULE, encoding="utf-8")
+            # --tools "": a plain answer, nothing on this machine can be read or run. --setting-sources "" and
+            # --strict-mcp-config: none of the machine's own Claude Code settings, memory, hooks or connectors apply.
+            cmd = [cli, "-p", "--output-format", "json", "--model", model, "--system-prompt-file", str(sys_file),
+                   "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
+                   "--effort", "low"]
+            done = subprocess.run(cmd, input=_conversation(messages).encode("utf-8"), capture_output=True,
+                                  timeout=CLI_TIMEOUT_SECONDS, cwd=tmp, env=env)
+    except subprocess.TimeoutExpired:
+        log.warning("Assistant unavailable: CLI timed out")
+        raise AssistantUnavailable("timeout")
+    except OSError as e:
+        log.error("Assistant needs attention: CLI could not start (%s)", type(e).__name__)
+        raise AssistantUnavailable("cli")
+    finally:
+        _cli_slots.release()
+    try:
+        result = json.loads(done.stdout.decode("utf-8", errors="replace"))
+    except ValueError:
+        result = {}
+    if done.returncode != 0 or not result or result.get("is_error"):
+        why = str(result.get("result") or done.stderr.decode("utf-8", errors="replace"))[:200]
+        log.error("Assistant needs attention: CLI call failed (exit %s): %s", done.returncode, why)
+        raise AssistantUnavailable("cli")
+    u = result.get("usage") or {}
+    tokens_in = (u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0) + \
+        (u.get("cache_creation_input_tokens") or 0)
+    tokens_out = u.get("output_tokens") or 0
+    used = f"cli:{model}"         # marks subscription work in the token log
+    try:
+        data = _parse(str(result.get("result") or ""))
+        return Reply(bool(data["answered"]), str(data["answer"]).strip(), used, tokens_in, tokens_out)
+    except (ValueError, KeyError, TypeError):
+        log.warning("Assistant CLI reply was not valid JSON")
+        return Reply(False, "I couldn't answer that properly, so I've passed it to the team.", used, tokens_in,
+                     tokens_out)
 
 
 def ask(app_name: str, guide: str, model: str, messages: list[dict]) -> Reply:
     if not enabled():
         raise AssistantUnavailable("not configured")
+    if _cli_mode():
+        return _ask_cli(app_name, guide, model, messages)
     if not _slots.acquire(blocking=False):
         raise AssistantUnavailable("busy")
     try:
