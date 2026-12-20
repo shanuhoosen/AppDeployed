@@ -1,0 +1,27 @@
+{
+  "app": "accelerate-boardroom",
+  "checked_by_note": "QA by Claude, 20 Dec 2026 (code review of C:\\Dev\\accelerate-boardroom main; builds on the 14 Dec assessment in docs/DEPLOYMENT_CHECKLIST.md)",
+  "results": {
+    "Dynamic, nothing hardcoded": ["pass", "Token markup, token price, reserves, signup tokens, daily spend cap in dbo.app_settings and top-up packs in dbo.token_packs, edited on the Admin page. Personas are versioned YAML on purpose (eval-gated)."],
+    "UI through the webagency project": ["pass", "Design system, faces, brand and marketing site from WebAgency builds/accelerate-boardroom. The Change3 brand restyle (branch changecubed-theme) is not merged into main yet."],
+    "Admin account": ["pass", "API creates or updates the admin from ADMIN_EMAIL and ADMIN_PASSWORD_FILE (downloads/admin_password) at start; scripts.ensure_admin does it by hand. Password file still to be confirmed on the VM."],
+    "Feedback and Ask": ["fail", "App has its own thumbs/comment feedback, but no Ask bot and no hub widget, so unanswered asks are not logged as bugs."],
+    "On the central dashboard": ["fail", "Not registered on the hub; no /api/feedback-token, no heartbeat. Feedback stays in the app's own dbo.feedback."],
+    "Cyber-security service run": ["pass", "Perimeter Inside run 14 Dec after the Next.js 16.5.1 upgrade: score 69 (D), 0 critical, npm audit 0. Remaining highs reviewed as false positives. Rerun against the live site once deployed."],
+    "AI tokens decided": ["pass", "Owner decision: founders pay in tokens at 16x model cost from a prepaid wallet; daily cap USD 10. Production uses LLM_BACKEND=api; API key still to be entered on the VM."],
+    "Apps store decided": ["pass", "Owner decision: list on the Changecubed apps store. Not added to catalog.json yet."],
+    "Help file": ["pass", "HELP.md at the repo root, shown on the /help page linked in the navigation."],
+    "Process map": ["fail", "No clickable process map."],
+    "Own repository": ["pass", "shanuhoosen/accelerate-boardroom (private). Note: main on the PC is 31 commits ahead of GitHub (all the checklist fixes are unpushed)."],
+    "Changecubed footer": ["pass", "© 2026 Change³. All rights reserved., info@changecubed.co.za, site and apps store links on every app and marketing page."],
+    "Email checked at sign-in": ["pass", "POST /auth/check-email on leaving the field shows \"Invalid username.\" for an email with no account; sign-in says \"Invalid username.\" or \"Incorrect password.\"."],
+    "Forgot password": ["pass", "/forgot-password and /reset-password: emailed single-use 30-minute link, hashed token, sessions revoked; covered by tests."],
+    "Non-root, minimal ports": ["pass", "systemd user units with NoNewPrivileges; API 127.0.0.1:8400, web 127.0.0.1:3400 behind Caddy. Checked in config; live VM not checked yet."],
+    "Automated tests pass in CI": ["fail", "Workflow .github/workflows/ci.yml exists and 549 backend tests pass locally, but it has never run on GitHub: the commits are not pushed, and GitHub Actions on the account was blocked by a billing limit on 18 Dec."],
+    "Light and dark mode": ["fail", "Light only: no sun/moon switch, no dark styles, no cc-theme setting."],
+    "Favicon": ["pass", "/brand/favicon.png and Apple touch icon on app and marketing pages."],
+    "QA: layout and alignment": ["pass", "Home, sign-in, ventures, venture and credits pages checked at desktop and 375px on 14 Dec. Boardroom session and document screens still to check."],
+    "QA: hover states readable": ["fail", "Not fully checked: signed-in screens not run through qa/hover-contrast.js, and there is no dark mode to check."],
+    "Nightly backups to CipherVault": ["fail", "Not confirmed. App's own backup is SQL Server to the VM's disk; whether the AccelerateBoardroom DB is in the VM's cv-backup run, and a restore test, still to check on the VM."]
+  }
+}
