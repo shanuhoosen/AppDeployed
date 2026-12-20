@@ -48,6 +48,11 @@ class Settings(BaseSettings):
 
     # Ask assistant: off until it has its own key (deliberately not ANTHROPIC_API_KEY).
     assistant_api_key: str = ""
+    # "api" (default) uses ASSISTANT_API_KEY. "cli" answers through a signed-in Claude Code CLI on this machine
+    # (the subscription) instead, for testing before an API key is bought. ASSISTANT_CLI is the claude binary;
+    # empty means ~/.local/bin/claude, then claude on PATH.
+    assistant_engine: str = "api"
+    assistant_cli: str = ""
 
     # Server monitor: seconds between hardware readings (0 switches the background sampler off, as in tests)
     monitor_interval_seconds: int = 60
