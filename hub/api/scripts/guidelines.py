@@ -22,5 +22,6 @@ GUIDELINES = [
     ("Favicon", "The app has its own favicon, so it is easy to find among open browser tabs."),
     ("QA: layout and alignment", "Every screen is checked at desktop and phone widths: content is centred, and forms, labels, textboxes and buttons line up with consistent sizes and spacing."),
     ("QA: hover states readable", "Hovering over any card, button, link, row or menu item keeps its text readable: the hover colour still contrasts with the text (at least 4.5:1 for normal text) in both light and dark mode, and nothing turns white on white or dark on dark."),
+    ("Nightly backups to CipherVault", "The app's data is backed up every night to CipherVault (S3 bucket backups at https://s3.ciphervault.online), and a restore has been tested."),
     ("Animated sign-in background", "The sign-in page has an animated background of coloured dots, like STI Risk's crimson one. The colours are chosen to suit the app, not forced to the Changecubed theme, and the form stays readable in light and dark mode."),
 ]
