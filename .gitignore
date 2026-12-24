@@ -11,3 +11,4 @@ __pycache__/
 hub/api/outbox/
 hub/api/static/
 *.db
+hub/api/local_admin_password
