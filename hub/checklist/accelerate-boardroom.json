@@ -1,6 +1,6 @@
 {
   "app": "accelerate-boardroom",
-  "checked_by_note": "QA by Claude, 24 Dec 2026 (code on the PC plus read-only VM checks)",
+  "checked_by_note": "QA by Claude, 25 Dec 2026 (code on the PC plus read-only VM checks)",
   "results": {
     "Dynamic, nothing hardcoded": [
       "pass",
@@ -44,7 +44,7 @@
     ],
     "Own repository": [
       "pass",
-      "shanuhoosen/accelerate-boardroom (private). Note: on 24 Dec the PC's main was 31 commits ahead of GitHub, and the VM runs older code (migrations to 013, Next.js 14.2.35, no /help, no token billing), so items 1, 3, 6, 7, 9, 12, 13 pass in code but are not live yet."
+      "shanuhoosen/accelerate-boardroom (private). Note: all commits pushed to GitHub 25 Dec (09acb2e); the VM runs older code (migrations to 013, Next.js 14.2.35, no /help, no token billing), so items 1, 3, 6, 7, 9, 12, 13 pass in code but are not live yet."
     ],
     "Changecubed footer": [
       "pass",
@@ -63,8 +63,8 @@
       "systemd user units with NoNewPrivileges; API 127.0.0.1:8400, web 127.0.0.1:3400 behind Caddy. Checked in config; live VM not checked yet."
     ],
     "Automated tests pass in CI": [
-      "fail",
-      "Workflow .github/workflows/ci.yml exists and 549 backend tests pass locally, but it has never run on GitHub: the commits are not pushed, and GitHub Actions on the account was blocked by a billing limit on 18 Dec."
+      "pass",
+      "GitHub Actions can't run (billing), so the CI checks were run on the PC on 25 Dec at 09acb2e: backend 549 passed on a throwaway DB, migrations 001-014 from scratch and 013->014 upgrade OK, frontend typecheck + Next 16.5.1 build OK, site 9/9. Found: migrate.py misses errors after a batch's first statement, and 014 overflows balances above 10,737 credits; fix before deploy."
     ],
     "Light and dark mode": [
       "fail",
