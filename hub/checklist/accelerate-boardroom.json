@@ -64,7 +64,7 @@
     ],
     "Automated tests pass in CI": [
       "pass",
-      "GitHub Actions can't run (billing), so the CI checks were run on the PC on 25 Dec at 09acb2e: backend 549 passed on a throwaway DB, migrations 001-014 from scratch and 013->014 upgrade OK, frontend typecheck + Next 16.5.1 build OK, site 9/9. Found: migrate.py misses errors after a batch's first statement, and 014 overflows balances above 10,737 credits; fix before deploy."
+      "GitHub Actions can't run (billing), so the CI checks were run on the PC on 25 Dec at 09acb2e: backend 549 passed on a throwaway DB, migrations 001-014 from scratch and 013->014 upgrade OK, frontend typecheck + Next 16.5.1 build OK, site 9/9. Found: migrate.py misses errors after a batch's first statement, and 014 overflows balances above 10,737 credits; fix before deploy. Fixed on local branch fix/migration-errors (18b4c64, new 013b_bigint_balances.sql): 554 passed."
     ],
     "Light and dark mode": [
       "fail",
@@ -85,6 +85,10 @@
     "Nightly backups to CipherVault": [
       "pass",
       "AccelerateBoardroom DB and app folder in the nightly CipherVault backup (24 Dec 03:30 UTC, no warnings); restore test 20 Dec passed: 21 of 21 tables, integrity check OK."
+    ],
+    "Animated sign-in background": [
+      "fail",
+      "Split screen with hero + headline left and form on a light dot-grid panel right are there. Missing: animated coloured dots (static faint blue), darkened hero (pale blue with dark text), soft glows on the form panel, floating rounded menu bar. Also the For/Against/Dissent label overlaps the AI guidance line at 1440x900."
     ]
   }
 }
